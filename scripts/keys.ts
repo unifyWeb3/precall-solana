@@ -9,10 +9,13 @@ export const KEY_NAMES = [
   "admin",
   "resolver",
   "treasury",
-  "desk-tactical",
-  "desk-contrarian",
+  "desk-sharp",
+  "desk-volume",
   "relayer",
   "demo-user",
+  "demo-user-2",
+  "desk-test-a", // E2E test-market desks only: keep test calls out of the real desks' records
+  "desk-test-b",
   "precall-program",
 ] as const;
 export type KeyName = (typeof KEY_NAMES)[number];

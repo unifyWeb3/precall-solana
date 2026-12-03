@@ -25,8 +25,8 @@ const CONFIG = {
   payoutCapBps: 10_000, // an unlocker's bond share is at most 1x what they paid
 };
 const DESKS: [KeyName, string][] = [
-  ["desk-tactical", "Tactical"],
-  ["desk-contrarian", "Contrarian"],
+  ["desk-sharp", "Sharp"],
+  ["desk-volume", "Volume"],
 ];
 
 const explorer = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
@@ -114,3 +114,4 @@ async function main() {
 }
 
 await main();
+process.exit(0); // the RPC websocket would otherwise keep node alive

@@ -118,3 +118,4 @@ const out = {
 const file = path.join(ROOT, `research/evidence/market-test-${eventId}-${Date.now()}.json`);
 fs.writeFileSync(file, JSON.stringify(out, (_, v) => (typeof v === "bigint" ? v.toString() : v), 2) + "\n");
 console.log(`PASS. Result: ${path.relative(ROOT, file)}`);
+process.exit(0);

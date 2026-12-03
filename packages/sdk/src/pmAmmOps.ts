@@ -257,21 +257,27 @@ export async function launchFairGroup(opts: {
   const usdcBefore = BigInt((await opts.connection.getTokenAccountBalance(usdcAta)).value.amount);
   const repriceSignatures: string[] = [];
   let prices = await readLegPrices(opts.connection, opts.collateralMint, created.legs);
+  // Outcome-token accounts first (one tx), then one swap per tx: three pm-AMM swaps exceed the
+  // 1.4M CU per-transaction limit (simulated on devnet 2026-12-03: "exceeded CUs meter").
+  const ataSig = await client.sendIxs([cu(CU_DEFAULT), ...(await ensureOutcomeAtas(client, owner, created.legs))]);
+  repriceSignatures.push(ataSig);
+  opts.onStep?.("reprice: create treasury outcome-token accounts", ataSig);
   for (let round = 0; round < 3; round++) {
-    const ixs: TransactionInstruction[] = [cu(CU_HEAVY), ...(round === 0 ? await ensureOutcomeAtas(client, owner, created.legs) : [])];
+    let swapped = false;
     for (let i = 0; i < 3; i++) {
       const leg = prices[i]!;
       if (Math.abs(leg.price - opts.targets[i]!) <= tolerance / 2) continue;
       const { side, amountRaw } = amountToPrice(leg, opts.targets[i]!);
       if (amountRaw <= 0n) continue;
-      ixs.push(
+      const sig = await client.sendIxs([
+        cu(CU_HEAVY),
         await client.ix.swap({ signer: owner, market: leg.market, direction: side === "yes" ? "usdcToYes" : "usdcToNo", amountIn: amountRaw, minOutput: 0, creatorAuthority: opts.resolver.publicKey }),
-      );
+      ]);
+      repriceSignatures.push(sig);
+      opts.onStep?.(`reprice round ${round + 1} leg ${i} (${side}, ${amountRaw} raw)`, sig);
+      swapped = true;
     }
-    if (ixs.length <= 1 + (round === 0 ? 6 : 0)) break;
-    const sig = await client.sendIxs(ixs);
-    repriceSignatures.push(sig);
-    opts.onStep?.(`reprice round ${round + 1}`, sig);
+    if (!swapped) break;
     prices = await readLegPrices(opts.connection, opts.collateralMint, created.legs);
     if (prices.every((p, i) => Math.abs(p.price - opts.targets[i]!) <= tolerance / 2)) break;
   }

@@ -24,13 +24,13 @@ const DONOR_RESERVE_SOL = 3.2;
 const SOL_TARGET: Partial<Record<KeyName, number>> = {
   resolver: 1.2,
   treasury: 0.5,
-  "desk-tactical": 0.2,
-  "desk-contrarian": 0.2,
+  "desk-sharp": 0.2,
+  "desk-volume": 0.2,
   admin: 0.1,
   relayer: 0.1,
   "demo-user": 0.1,
 };
-const USDC_KEYS: KeyName[] = ["treasury", "resolver", "desk-tactical", "desk-contrarian", "relayer", "demo-user"];
+const USDC_KEYS: KeyName[] = ["treasury", "resolver", "desk-sharp", "desk-volume", "relayer", "demo-user"];
 
 const explorer = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
 function log(what: string, why: string, proof: string) {
@@ -100,3 +100,4 @@ async function main() {
 }
 
 await main();
+process.exit(0); // the RPC websocket would otherwise keep node alive
