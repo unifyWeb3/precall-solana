@@ -5,6 +5,7 @@ pub const DESK_SEED: &[u8] = b"desk";
 pub const CALL_SEED: &[u8] = b"call";
 pub const UNLOCK_SEED: &[u8] = b"unlock";
 pub const VAULT_SEED: &[u8] = b"vault";
+pub const INSURANCE_SEED: &[u8] = b"insurance";
 
 /// Gate bits a call must all pass: timing, liquidity, evidence, confidence.
 pub const GATE_TIMING: u8 = 1 << 0;
@@ -14,6 +15,11 @@ pub const GATE_CONFIDENCE: u8 = 1 << 3;
 pub const ALL_GATES: u8 = GATE_TIMING | GATE_LIQUIDITY | GATE_EVIDENCE | GATE_CONFIDENCE;
 
 pub const BPS: u64 = 10_000;
+/// Floor for `Config::penalty_bps`: a losing desk always forfeits at least half its bond,
+/// however many of the unlocking wallets it controls. The admin cannot lower this.
+pub const MIN_PENALTY_BPS: u16 = 5_000;
+/// Ceiling for `Config::payout_cap_bps`: an unlocker's bond share is at most 1x what they paid.
+pub const MAX_PAYOUT_CAP_BPS: u16 = 10_000;
 /// Marker for "no outcome recorded".
 pub const NO_OUTCOME: u8 = u8::MAX;
 /// `resolved_outcome` value for a cancelled match.
@@ -25,8 +31,8 @@ pub struct Config {
     pub admin: Pubkey,
     pub resolver: Pubkey,
     pub relayer: Pubkey,
-    /// Receives the bond of a losing call that nobody unlocked.
-    pub treasury: Pubkey,
+    /// Config-owned token account (PDA [b"insurance"]). No instruction withdraws from it.
+    pub insurance_vault: Pubkey,
     pub usdc_mint: Pubkey,
     pub pm_amm_program: Pubkey,
     pub settlement_delay_secs: i64,
@@ -36,6 +42,10 @@ pub struct Config {
     /// are only bought after kickoff).
     pub min_post_lock_trading_secs: i64,
     pub min_bond: u64,
+    /// Share of a losing bond sent to the insurance vault at settle (>= MIN_PENALTY_BPS).
+    pub penalty_bps: u16,
+    /// Cap on each unlocker's bond share, as a fraction of what they paid (<= MAX_PAYOUT_CAP_BPS).
+    pub payout_cap_bps: u16,
     pub paused: bool,
     pub bump: u8,
 }
@@ -90,6 +100,10 @@ pub struct Call {
     pub result: CallResult,
     pub unlock_count: u32,
     pub total_unlock_paid: u64,
+    /// Loss/NoReveal: bond share paid to each unlocker on top of their unlock payment.
+    pub unlocker_share: u64,
+    /// Loss/NoReveal: penalty + capped-out remainder + rounding dust sent to insurance at settle.
+    pub insurance_paid: u64,
     pub claims_done: u32,
     pub desk_claimed: bool,
     pub bump: u8,

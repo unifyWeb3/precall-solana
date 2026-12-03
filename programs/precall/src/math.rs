@@ -19,15 +19,46 @@ pub fn brier_bps(confidence_bps: u16, hit: bool) -> u64 {
     diff * diff / BPS
 }
 
-/// Unlocker refund on a losing call: their payment plus a pro-rata share of the bond.
-pub fn loss_refund(amount: u64, bond: u64, total_unlock_paid: u64) -> Result<u64> {
-    require!(total_unlock_paid > 0, PrecallError::MathOverflow);
-    let share = u128::from(bond)
-        .checked_mul(u128::from(amount))
+/// How a losing bond is split. Every Unlock on a call pays the same `unlock_price`, so the
+/// per-unlocker share is identical and can be fixed at settle.
+///
+/// - `penalty = bond * penalty_bps / 10_000` always goes to insurance.
+/// - The rest is shared pro rata, each share capped at `unlock_price * payout_cap_bps / 10_000`.
+/// - Whatever the caps and rounding leave also goes to insurance.
+///
+/// Returns `(share_per_unlocker, insurance_total)`, with
+/// `share_per_unlocker * unlock_count + insurance_total == bond` exactly.
+pub fn loss_split(
+    bond: u64,
+    unlock_price: u64,
+    unlock_count: u32,
+    penalty_bps: u16,
+    payout_cap_bps: u16,
+) -> Result<(u64, u64)> {
+    let bps = u128::from(BPS);
+    let bond128 = u128::from(bond);
+    let penalty = bond128
+        .checked_mul(u128::from(penalty_bps))
         .ok_or(PrecallError::MathOverflow)?
-        / u128::from(total_unlock_paid);
-    let share = u64::try_from(share).map_err(|_| PrecallError::MathOverflow)?;
-    amount.checked_add(share).ok_or_else(|| error!(PrecallError::MathOverflow))
+        / bps;
+    let remaining = bond128.checked_sub(penalty).ok_or(PrecallError::MathOverflow)?;
+    if unlock_count == 0 {
+        return Ok((0, bond));
+    }
+    let n = u128::from(unlock_count);
+    // Pro rata by amount; all amounts are equal, so this is remaining / n (floored).
+    let pro_rata = remaining / n;
+    let cap = u128::from(unlock_price)
+        .checked_mul(u128::from(payout_cap_bps))
+        .ok_or(PrecallError::MathOverflow)?
+        / bps;
+    let share = pro_rata.min(cap);
+    let to_unlockers = share.checked_mul(n).ok_or(PrecallError::MathOverflow)?;
+    let insurance = bond128.checked_sub(to_unlockers).ok_or(PrecallError::MathOverflow)?;
+    Ok((
+        u64::try_from(share).map_err(|_| PrecallError::MathOverflow)?,
+        u64::try_from(insurance).map_err(|_| PrecallError::MathOverflow)?,
+    ))
 }
 
 #[cfg(test)]
@@ -44,14 +75,22 @@ mod tests {
     }
 
     #[test]
-    fn refunds_never_exceed_pool() {
-        // three unlockers with odd amounts, odd bond
-        let amounts = [333_333u64, 1_000_001, 7];
-        let bond = 5_000_003u64;
-        let total: u64 = amounts.iter().sum();
-        let paid: u64 = amounts.iter().map(|a| loss_refund(*a, bond, total).unwrap()).sum();
-        assert!(paid <= total + bond);
-        assert!(total + bond - paid < amounts.len() as u64);
+    fn loss_split_conserves_bond_and_keeps_penalty() {
+        for &(bond, price, n) in &[
+            (1_000_001u64, 333_337u64, 3u32),
+            (5_000_000, 1_000_000, 5),
+            (5_000_000, 100, 5),
+            (7, 1, 3),
+            (u64::MAX / 4, 1_000_000, 1_000),
+        ] {
+            let (share, ins) = loss_split(bond, price, n, 5_000, 10_000).unwrap();
+            assert_eq!(share * u64::from(n) + ins, bond);
+            assert!(ins >= bond / 2, "insurance keeps at least the 50% penalty");
+            assert!(share <= price, "share capped at 1x the unlock price");
+        }
+        assert_eq!(loss_split(10, 1, 0, 5_000, 10_000).unwrap(), (0, 10));
+        // Cap binds: tiny unlock price, big bond.
+        assert_eq!(loss_split(1_000_000, 10, 2, 5_000, 10_000).unwrap(), (10, 999_980));
     }
 
     #[test]

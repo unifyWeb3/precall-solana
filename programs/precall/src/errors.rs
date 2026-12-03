@@ -64,6 +64,10 @@ pub enum PrecallError {
     AlreadyClaimed,
     #[msg("Not every claim has been made yet.")]
     ClaimsOutstanding,
+    #[msg("Penalty must be at least 50% and the payout cap at most 100%.")]
+    BadPayoutParams,
+    #[msg("The desk cannot unlock its own call.")]
+    DeskCannotUnlock,
     #[msg("Arithmetic overflow.")]
     MathOverflow,
 }

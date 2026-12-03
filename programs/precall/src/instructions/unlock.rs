@@ -44,8 +44,11 @@ pub fn unlock(ctx: Context<UnlockCall>, via_relayer: bool) -> Result<()> {
     } else {
         require_keys_eq!(payer, beneficiary, PrecallError::BeneficiaryMismatch);
     }
-    // A desk buying its own call would claw back its own bond on a loss.
-    require_keys_neq!(beneficiary, ctx.accounts.desk.authority, PrecallError::BeneficiaryMismatch);
+    // The desk authority can neither pay for nor benefit from an unlock of its own call. Other
+    // wallets it controls are bounded by the penalty and payout cap applied at settle.
+    let desk_authority = ctx.accounts.desk.authority;
+    require_keys_neq!(payer, desk_authority, PrecallError::DeskCannotUnlock);
+    require_keys_neq!(beneficiary, desk_authority, PrecallError::DeskCannotUnlock);
     require!(!config.paused, PrecallError::Paused);
 
     let now = Clock::get()?.unix_timestamp;

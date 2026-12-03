@@ -36,6 +36,8 @@ const SETTLE_DELAY: i64 = 600;
 const REVEAL_WINDOW: i64 = 6 * 3600;
 const POST_LOCK: i64 = 2 * 3600;
 const MIN_BOND: u64 = 1_000_000;
+const PENALTY_BPS: u16 = 5_000;
+const CAP_BPS: u16 = 10_000;
 
 // ---------- fixtures ----------
 
@@ -70,7 +72,6 @@ struct H {
     admin: Keypair,
     resolver: Keypair,
     relayer: Keypair,
-    treasury: Keypair,
     desk_kp: Keypair,
     mint: Pubkey,
     config: Pubkey,
@@ -111,12 +112,11 @@ impl H {
             admin: Keypair::new(),
             resolver: Keypair::new(),
             relayer: Keypair::new(),
-            treasury: Keypair::new(),
             desk_kp: Keypair::new(),
             mint: Pubkey::new_unique(),
             config: pda(&[CONFIG_SEED]),
         };
-        for k in [&h.upgrade, &h.admin, &h.resolver, &h.relayer, &h.treasury, &h.desk_kp] {
+        for k in [&h.upgrade, &h.admin, &h.resolver, &h.relayer, &h.desk_kp] {
             h.svm.airdrop(&k.pubkey(), 10_000_000_000).unwrap();
         }
         h.create_mint();
@@ -191,25 +191,36 @@ impl H {
             admin: self.admin.pubkey(),
             resolver: self.resolver.pubkey(),
             relayer: self.relayer.pubkey(),
-            treasury: self.treasury.pubkey(),
             pm_amm_program: PM_AMM,
             settlement_delay_secs: SETTLE_DELAY,
             reveal_window_secs: REVEAL_WINDOW,
             min_post_lock_trading_secs: POST_LOCK,
             min_bond: MIN_BOND,
+            penalty_bps: PENALTY_BPS,
+            payout_cap_bps: CAP_BPS,
         }
     }
 
+    fn insurance(&self) -> Pubkey {
+        pda(&[INSURANCE_SEED])
+    }
+
     fn init_config_ix(&self, signer: &Pubkey) -> Instruction {
+        self.init_config_ix_with(signer, self.params())
+    }
+
+    fn init_config_ix_with(&self, signer: &Pubkey, params: ConfigParams) -> Instruction {
         Instruction::new_with_bytes(
             pid(),
-            &precall::instruction::InitConfig { params: self.params() }.data(),
+            &precall::instruction::InitConfig { params }.data(),
             precall::accounts::InitConfig {
                 upgrade_authority: *signer,
                 config: self.config,
+                insurance_vault: self.insurance(),
                 usdc_mint: self.mint,
                 program: pid(),
                 program_data: Pubkey::find_program_address(&[pid().as_ref()], &bpf_loader_upgradeable::ID).0,
+                token_program: spl_token::ID,
                 system_program: system_program::ID,
             }
             .to_account_metas(None),
@@ -336,7 +347,16 @@ impl H {
         Instruction::new_with_bytes(
             pid(),
             &precall::instruction::Settle {}.data(),
-            precall::accounts::Settle { config: self.config, desk: self.desk(), call: *call }.to_account_metas(None),
+            precall::accounts::Settle {
+                config: self.config,
+                desk: self.desk(),
+                call: *call,
+                vault: Self::vault_pda(call),
+                insurance_vault: self.insurance(),
+                usdc_mint: self.mint,
+                token_program: spl_token::ID,
+            }
+            .to_account_metas(None),
         )
     }
 
@@ -345,7 +365,6 @@ impl H {
             pid(),
             &precall::instruction::ClaimDesk {}.data(),
             precall::accounts::ClaimDesk {
-                config: self.config,
                 desk: self.desk(),
                 call: *call,
                 vault: Self::vault_pda(call),
@@ -561,6 +580,12 @@ fn loss_three_unlockers_odd_amounts_sum_exactly() {
     let ix = w.h.claim_desk_ix(&w.call, w.desk_token);
     expect_err(crank(&mut w, ix), PrecallError::NothingToClaim);
 
+    let c = w.h.call_state(&w.call);
+    // penalty = floor(1_000_001 * 50%) = 500_000; remaining 500_001 / 3 = 166_667 each (< cap
+    // 333_337); dust 0 + penalty 500_000 to insurance.
+    assert_eq!(c.unlocker_share, 166_667);
+    assert_eq!(c.insurance_paid, 500_000);
+    assert_eq!(w.h.token_balance(&w.h.insurance()), 500_000);
     let mut paid = 0u64;
     for u in &users {
         let ata = ata_like(&u.pubkey(), &w.h.mint);
@@ -569,7 +594,8 @@ fn loss_three_unlockers_odd_amounts_sum_exactly() {
         crank(&mut w, ix).unwrap();
         paid += w.h.token_balance(&ata) - before;
     }
-    assert_eq!(paid, pool, "refunds must sum exactly to the vault");
+    assert_eq!(paid, 3 * (w.price + 166_667));
+    assert_eq!(paid + c.insurance_paid, pool, "refunds + insurance must sum exactly to the vault");
     assert_eq!(w.h.token_balance(&vault), 0);
     let ix = w.h.close_call_ix(&w.call);
     crank(&mut w, ix).unwrap();
@@ -602,7 +628,9 @@ fn no_reveal_pays_unlockers_after_deadline() {
     let before = w.h.token_balance(&ata);
     let ix = w.h.claim_unlocker_ix(&w.call, &u.pubkey(), &u.pubkey());
     crank(&mut w, ix).unwrap();
-    assert_eq!(w.h.token_balance(&ata) - before, w.price + w.bond);
+    // Unlock back in full, plus a bond share capped at 1x the unlock price.
+    assert_eq!(w.h.token_balance(&ata) - before, w.price + w.price);
+    assert_eq!(w.h.token_balance(&w.h.insurance()), w.bond - w.price);
 }
 
 #[test]
@@ -632,20 +660,67 @@ fn void_cancelled_market_makes_everyone_whole() {
 }
 
 #[test]
-fn loss_with_no_unlockers_slashes_to_treasury() {
+fn loss_with_no_unlockers_sends_whole_bond_to_insurance() {
     let mut w = world();
     w.h.set_time(KICKOFF + 60);
     reveal(&mut w, 0).unwrap();
     resolve_and_settle(&mut w, 1, KICKOFF + 3 * 3600);
+    assert_eq!(w.h.token_balance(&w.h.insurance()), w.bond);
     let ix = w.h.claim_desk_ix(&w.call, w.desk_token);
-    expect_err(crank(&mut w, ix), PrecallError::BeneficiaryMismatch);
-    let t = w.h.treasury.pubkey();
-    let treasury_token = w.h.fund_token(&t, 0);
-    let ix = w.h.claim_desk_ix(&w.call, treasury_token);
-    crank(&mut w, ix).unwrap();
-    assert_eq!(w.h.token_balance(&treasury_token), w.bond);
+    expect_err(crank(&mut w, ix), PrecallError::NothingToClaim);
     let ix = w.h.close_call_ix(&w.call);
     crank(&mut w, ix).unwrap();
+}
+
+/// The desk unlocks its own losing call from 5 wallets it controls and claims everything.
+/// It must recover at most (bond - penalty); the insurance vault keeps at least the penalty.
+fn sybil_case(bond: u64, price: u64) {
+    let mut w = world_with(bond, price, 0);
+    let sybils: Vec<Keypair> = (0..5).map(|_| user(&mut w, 100_000_000)).collect();
+    let spent: u64 = sybils.len() as u64 * price;
+    for k in &sybils {
+        unlock_as(&mut w, k).unwrap();
+    }
+    w.h.set_time(KICKOFF + 60);
+    reveal(&mut w, 0).unwrap();
+    resolve_and_settle(&mut w, 2, KICKOFF + 3 * 3600);
+    let mut received = 0u64;
+    for k in &sybils {
+        let ata = ata_like(&k.pubkey(), &w.h.mint);
+        let before = w.h.token_balance(&ata);
+        let ix = w.h.claim_unlocker_ix(&w.call, &k.pubkey(), &k.pubkey());
+        crank(&mut w, ix).unwrap();
+        received += w.h.token_balance(&ata) - before;
+    }
+    let ix = w.h.claim_desk_ix(&w.call, w.desk_token);
+    expect_err(crank(&mut w, ix), PrecallError::NothingToClaim);
+    let penalty = bond * u64::from(PENALTY_BPS) / 10_000;
+    let recovered = received - spent; // bond recovered through the sybil wallets
+    assert!(recovered <= bond - penalty, "recovered {recovered} > bond - penalty {}", bond - penalty);
+    assert!(w.h.token_balance(&w.h.insurance()) >= penalty);
+    assert_eq!(recovered + w.h.token_balance(&w.h.insurance()), bond);
+    assert_eq!(w.h.token_balance(&H::vault_pda(&w.call)), 0);
+}
+
+#[test]
+fn sybil_self_unlock_recovers_at_most_bond_minus_penalty() {
+    sybil_case(5_000_000, 1_000_000); // pro rata binds: recovers exactly 2.5 of 5
+    sybil_case(5_000_000, 100_000); // payout cap binds: recovers 0.5 of 5
+    sybil_case(5_000_001, 3); // odd numbers, tiny price
+}
+
+#[test]
+fn bad_payout_params_rejected() {
+    let mut h = H::new();
+    let up = h.upgrade.insecure_clone();
+    let mut p = h.params();
+    p.penalty_bps = MIN_PENALTY_BPS - 1;
+    let ix = h.init_config_ix_with(&up.pubkey(), p);
+    expect_err(h.send(ix, &[&up]), PrecallError::BadPayoutParams);
+    let mut p = h.params();
+    p.payout_cap_bps = MAX_PAYOUT_CAP_BPS + 1;
+    let ix = h.init_config_ix_with(&up.pubkey(), p);
+    expect_err(h.send(ix, &[&up]), PrecallError::BadPayoutParams);
 }
 
 #[test]
@@ -680,10 +755,14 @@ fn unlock_rules() {
     unlock_as(&mut w, &u).unwrap();
     // Double unlock: the Unlock PDA already exists.
     assert!(unlock_as(&mut w, &u).is_err());
-    // The desk cannot unlock its own call.
+    // The desk authority cannot unlock its own call, as payer or as beneficiary.
     let desk = w.h.desk_kp.insecure_clone();
     let ix = w.h.unlock_ix(&w.call, &desk.pubkey(), &desk.pubkey(), false);
-    expect_err(w.h.send(ix, &[&desk]), PrecallError::BeneficiaryMismatch);
+    expect_err(w.h.send(ix, &[&desk]), PrecallError::DeskCannotUnlock);
+    let relayer = w.h.relayer.insecure_clone();
+    w.h.fund_token(&relayer.pubkey(), 10_000_000);
+    let ix = w.h.unlock_ix(&w.call, &relayer.pubkey(), &desk.pubkey(), true);
+    expect_err(w.h.send(ix, &[&relayer]), PrecallError::DeskCannotUnlock);
     // Direct unlock must be for yourself.
     let other = Keypair::new();
     let ix = w.h.unlock_ix(&w.call, &u.pubkey(), &other.pubkey(), false);
@@ -716,7 +795,7 @@ fn unlock_for_relayer_only_and_refunds_beneficiary() {
     let relayer_lamports = w.h.svm.get_account(&relayer.pubkey()).unwrap().lamports;
     let ix = w.h.claim_unlocker_ix(&w.call, &buyer.pubkey(), &relayer.pubkey());
     crank(&mut w, ix).unwrap();
-    assert_eq!(w.h.token_balance(&buyer_token), w.price + w.bond);
+    assert_eq!(w.h.token_balance(&buyer_token), w.price + w.price);
     assert!(w.h.svm.get_account(&relayer.pubkey()).unwrap().lamports > relayer_lamports, "rent back to relayer");
 }
 

@@ -2,10 +2,9 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, TransferChecked};
 
 use crate::errors::PrecallError;
-use crate::math::loss_refund;
 use crate::state::*;
 
-fn pay_from_vault<'info>(
+pub(crate) fn pay_from_vault<'info>(
     call: &Account<'info, Call>,
     vault: &Account<'info, TokenAccount>,
     mint: &Account<'info, Mint>,
@@ -35,21 +34,19 @@ fn pay_from_vault<'info>(
     )
 }
 
-/// Permissionless (crankable): funds only ever go to the desk authority or, for a losing call
-/// nobody unlocked, to the treasury.
+/// Permissionless (crankable): funds only ever go to the desk authority (Win: bond + unlock
+/// revenue; Void: bond). On a loss the desk has nothing to claim.
 #[derive(Accounts)]
 pub struct ClaimDesk<'info> {
-    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
-    pub config: Box<Account<'info, Config>>,
     #[account(seeds = [DESK_SEED, desk.authority.as_ref()], bump = desk.bump)]
     pub desk: Box<Account<'info, Desk>>,
     #[account(mut, has_one = desk)]
     pub call: Box<Account<'info, Call>>,
     #[account(mut, seeds = [VAULT_SEED, call.key().as_ref()], bump = call.vault_bump)]
     pub vault: Box<Account<'info, TokenAccount>>,
-    #[account(address = config.usdc_mint)]
+    #[account(address = vault.mint)]
     pub usdc_mint: Box<Account<'info, Mint>>,
-    #[account(mut, token::mint = usdc_mint)]
+    #[account(mut, token::mint = usdc_mint, token::authority = desk.authority)]
     pub destination: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
 }
@@ -58,19 +55,12 @@ pub fn claim_desk(ctx: Context<ClaimDesk>) -> Result<()> {
     let call = &ctx.accounts.call;
     require!(call.is_settled(), PrecallError::NotSettled);
     require!(!call.desk_claimed, PrecallError::AlreadyClaimed);
-    let (recipient, amount) = match call.result {
-        CallResult::Win => (
-            ctx.accounts.desk.authority,
-            call.bond.checked_add(call.total_unlock_paid).ok_or(PrecallError::MathOverflow)?,
-        ),
-        CallResult::Void => (ctx.accounts.desk.authority, call.bond),
-        // A lost bond with no unlockers to pay is slashed to the treasury.
-        CallResult::Loss | CallResult::NoReveal if call.unlock_count == 0 => {
-            (ctx.accounts.config.treasury, call.bond)
-        }
+    let amount = match call.result {
+        CallResult::Win => call.bond.checked_add(call.total_unlock_paid).ok_or(PrecallError::MathOverflow)?,
+        CallResult::Void => call.bond,
         _ => return err!(PrecallError::NothingToClaim),
     };
-    require_keys_eq!(ctx.accounts.destination.owner, recipient, PrecallError::BeneficiaryMismatch);
+    let recipient = ctx.accounts.desk.authority;
     pay_from_vault(
         &ctx.accounts.call,
         &ctx.accounts.vault,
@@ -117,18 +107,13 @@ pub fn claim_unlocker(ctx: Context<ClaimUnlocker>) -> Result<()> {
     let call = &ctx.accounts.call;
     require!(call.is_settled(), PrecallError::NotSettled);
     let amount = ctx.accounts.unlock.amount;
-    let is_last = call.claims_done.checked_add(1).ok_or(PrecallError::MathOverflow)? == call.unlock_count;
     let payout = match call.result {
         // The desk was right: the unlocker got what they paid for. Only the rent comes back.
         CallResult::Win => 0,
         CallResult::Void => amount,
+        // Unlock payment back in full, plus the capped bond share fixed at settle.
         CallResult::Loss | CallResult::NoReveal => {
-            if is_last {
-                // Everything left in the vault belongs to unlockers: the last one takes the dust.
-                ctx.accounts.vault.amount
-            } else {
-                loss_refund(amount, call.bond, call.total_unlock_paid)?
-            }
+            amount.checked_add(call.unlocker_share).ok_or(PrecallError::MathOverflow)?
         }
         CallResult::None => return err!(PrecallError::NotSettled),
     };
@@ -166,11 +151,7 @@ pub fn close_call(ctx: Context<CloseCall>) -> Result<()> {
     let call = &ctx.accounts.call;
     require!(call.is_settled(), PrecallError::NotSettled);
     require!(call.claims_done == call.unlock_count, PrecallError::ClaimsOutstanding);
-    let desk_side_due = match call.result {
-        CallResult::Win | CallResult::Void => true,
-        CallResult::Loss | CallResult::NoReveal => call.unlock_count == 0,
-        CallResult::None => return err!(PrecallError::NotSettled),
-    };
+    let desk_side_due = matches!(call.result, CallResult::Win | CallResult::Void);
     require!(!desk_side_due || call.desk_claimed, PrecallError::ClaimsOutstanding);
     require!(ctx.accounts.vault.amount == 0, PrecallError::ClaimsOutstanding);
 
