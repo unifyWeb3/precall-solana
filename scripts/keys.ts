@@ -1,0 +1,45 @@
+// Creates the project's keypairs in ./keys (gitignored) if they don't exist yet.
+// Prints public keys only; secret keys never leave the files.
+import fs from "node:fs";
+import path from "node:path";
+import { Keypair } from "@solana/web3.js";
+
+export const KEY_NAMES = [
+  "upgrade-authority",
+  "admin",
+  "resolver",
+  "treasury",
+  "desk-tactical",
+  "desk-contrarian",
+  "relayer",
+  "demo-user",
+  "precall-program",
+] as const;
+export type KeyName = (typeof KEY_NAMES)[number];
+
+export const KEYS_DIR = path.resolve(import.meta.dirname, "..", "keys");
+
+export function keyPath(name: KeyName) {
+  return path.join(KEYS_DIR, `${name}.json`);
+}
+
+export function loadKey(name: KeyName): Keypair {
+  const raw = JSON.parse(fs.readFileSync(keyPath(name), "utf8")) as number[];
+  return Keypair.fromSecretKey(Uint8Array.from(raw));
+}
+
+function main() {
+  fs.mkdirSync(KEYS_DIR, { recursive: true, mode: 0o700 });
+  for (const name of KEY_NAMES) {
+    const file = keyPath(name);
+    let created = false;
+    if (!fs.existsSync(file)) {
+      const kp = Keypair.generate();
+      fs.writeFileSync(file, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600 });
+      created = true;
+    }
+    console.log(`${name.padEnd(18)} ${loadKey(name).publicKey.toBase58()}${created ? "  (created)" : ""}`);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();

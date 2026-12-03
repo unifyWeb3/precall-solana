@@ -1,0 +1,26 @@
+{
+  "name": "precall-solana",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "keys": "tsx scripts/keys.ts",
+    "fund": "tsx scripts/fund.ts",
+    "fixtures": "tsx scripts/clone-fixtures.ts",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "worker:tick": "pnpm --filter @precall/worker tick",
+    "worker:loop": "pnpm --filter @precall/worker loop"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.98.4",
+    "bs58": "^6.0.0",
+    "dotenv": "^17.2.0"
+  }
+}
