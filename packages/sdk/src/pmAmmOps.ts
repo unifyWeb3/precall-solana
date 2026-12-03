@@ -291,3 +291,27 @@ export async function launchFairGroup(opts: {
   const finalPrices = (await readLegPrices(opts.connection, opts.collateralMint, created.legs)).map((p) => p.price);
   return { ...created, targets: opts.targets, finalPrices, repriceSignatures, liquiditySignatures, repriceCostRaw: usdcBefore - usdcAfter };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Market trading state for the UI. A leg with l_zero == 0 cannot trade at all (swap.rs:144), which
+// is what our withdrawal at kickoff + 15 min produces. Show "closed" before anyone tries to trade.
+
+export type TradingState = "open" | "closed" | "ended" | "resolved";
+
+export const TRADING_COPY: Record<TradingState, string> = {
+  open: "Trading open.",
+  closed: "Trading closed for this market. Liquidity was withdrawn after kickoff. Keep your position until settlement: winning shares redeem 1 USDC each.",
+  ended: "Trading ended. Waiting for the result.",
+  resolved: "Market resolved. Winning shares redeem 1 USDC each.",
+};
+
+export async function tradingState(connection: Connection, collateralMint: PublicKey, legs: PublicKey[]): Promise<TradingState> {
+  const client = PmAmmClient.readOnly(connection, PM_AMM_PROGRAM_ID, collateralMint);
+  const now = Math.floor(Date.now() / 1000);
+  const ms = await Promise.all(legs.map((l) => client.accounts.market.fetch(l) as unknown as Promise<Record<string, { toString(): string } & boolean>>));
+  if (ms.some((m) => m.resolved === true)) return "resolved";
+  if (ms.some((m) => Number(m.endTs!.toString()) <= now)) return "ended";
+  // Any leg without liquidity closes the whole 1X2 market: a partial book misprices the others.
+  if (ms.some((m) => BigInt(m.lZero!.toString()) === 0n)) return "closed";
+  return "open";
+}
