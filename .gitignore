@@ -1,0 +1,26 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+keys/
+*.keypair.json
+id.json
+
+# research notes live outside the repo
+research
+
+# build output
+target/
+.anchor/
+test-ledger/
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+.cache/
+apps/worker/cache/
+
+# os/editor
+.DS_Store
+*:Zone.Identifier
