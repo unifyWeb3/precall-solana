@@ -10,7 +10,12 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 
 | What | Address |
 |---|---|
-| Precall program | `AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS` (not deployed yet) |
+| Precall program | `AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS` (upgradeable; ProgramData `DZ7d7mw8ThaPiDYZCWJGJ1mX5dx1QXvFrLvW8s6S5RC8`) |
+| Config | `AMwwSvo8rvCAvwgbMTnkm9KRZzqy4GNKYidecCDBLjYs` |
+| Insurance vault | `4deaGS7MDmZTZegGNbvFyegsacotsTHiia6gzxNj9kQ7` |
+| Desk "Sharp" | `AqPNkV6nL3epPF79kWe1pNCpYeTJqmJouSjnRGSHpWXz` (authority `76jZP4WfZPF6Y1Wt1o1Azr84b2q3Gf1qmEZATkTnofgE`) |
+| Desk "Volume" | `45Lf8tkVHfKt4QC2VxGKNUqNRy2WsgG1faDMkjBcRYNC` (authority `5jten1eo4C5dULzyn8p4jNaaaZNPx9YsSScUhULRQYmq`) |
+| Treasury (only LP) | `9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN` |
 | PREDICT pm-AMM program | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
 | Collateral (pm-AMM devnet mock USDC, classic SPL, 6 decimals) | `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` |
 | Resolver | `4QkKeqYQi2Ct728CSb67XdJMTYE1WFYDPYwvFNgiWvZW` |
@@ -38,10 +43,28 @@ User-facing rule: *Lose, and you get your unlock back plus up to the same again.
 - **The design guarantees a losing desk forfeits at least half its bond, no matter what.** On a loss, `penalty_bps` of the bond goes straight to a config-owned insurance vault that has no withdraw instruction. The program refuses any `penalty_bps` below 5000, so the admin cannot weaken this. The rest is split among unlockers with each share capped at 1x their unlock payment, and the remainder also goes to insurance. Tested with a desk unlocking its own losing call from 5 wallets (`sybil_self_unlock_recovers_at_most_bond_minus_penalty`).
 - **The pm-AMM program is upgradeable.** Precall reads its market accounts directly and fails closed (`PmAmmLayoutChanged`) if the discriminator or account size change.
 - **Trading closes 15 minutes after kickoff.** Markets end 2h30 after kickoff, so depth around kickoff stays healthy for tails and desk positions (pm-AMM depth is `L0·√(time left)`). Right after desk positions land, at kickoff + 15 min, the worker withdraws all treasury liquidity. A full withdraw sets the market's `l_zero` to 0, and every later swap fails with `InsufficientLiquidity`, so nobody who knows the score can trade against our money. pm-AMM has no pause instruction, so withdrawal is the only off switch. After that, holders of outcome tokens keep them until settlement (winning tokens redeem 1 USDC each), and the app shows "Trading closed for this market". Remaining risk: `deposit_liquidity` is permissionless, so a third party could re-seed a closed market; any trade against that is with them, not us.
+- **Seed size.** Each leg gets enough treasury liquidity that a 10 mUSDC tail moves its price at most 5 points at kickoff: about 120–400 mUSDC per leg, computed from pm-AMM's depth formula and a live devnet leg (`apps/worker/src/sources/liquidity.ts`). The treasury pulls it back at kickoff + 15 min.
 - **Equal-price launch window.** Between a leg's creation and its repricing (a few transactions), the leg trades at 33% against 0.001 USDC of liquidity only.
 - **Privacy before kickoff.** People who tail a call before kickoff trade publicly on the pm-AMM; they have already paid for the call. Nothing we publish labels a trade by call or desk before kickoff: no memo on trades, market totals only on the Traction page, and per-call tail data only after the lock time.
 
-## Council gates
+## Two desks: Sharp and Volume
+
+One desk is selective, one is prolific, and the Brier scores on the Desks page show which is right. Both run the same council output and the same timing, liquidity and evidence gates; only the confidence minimums differ (`apps/worker/src/council/gates.config.ts`).
+
+| | Sharp | Volume | Why Volume differs |
+|---|---|---|---|
+| Edge over the de-vigged market price | ≥ 6 points | ≥ 3 points | half the median bookmaker margin (5.6%): tests whether smaller edges are real instead of assuming they are noise |
+| Council confidence floor | 40% | 35% | just above the 1/3 base rate of a 3-way market, so Volume can call underdogs and draws Sharp never touches |
+| Confidence ceiling | 90% | 90% | overconfidence is rejected for both |
+| Evidence | full gate | full gate | Volume still needs the full packet, 3 of 4 roles agreeing and no unanswered skeptic veto |
+
+Before any model call, a code-only funnel checks every fixture in the window: timing, bookmaker odds, the required evidence fields, and whether a leg the desk could call can be seeded inside the per-leg cap (`apps/worker/src/funnel.ts`). Only fixtures that pass reach the council.
+
+## Council model
+
+Council rebuilt for Solana during Dec 1–8. Five roles (tactical, stats, squad, context, skeptic), one model for all five, no fallback model. Provider: NVIDIA's hosted API (OpenAI-compatible, `https://integrate.api.nvidia.com/v1`), behind one interface (`apps/worker/src/council/llm.ts`). Every reply is validated with Zod; a malformed reply is retried once and a second failure counts as no vote. Roles run one after another, and each role's output is cached so a rerun never pays twice. Model ID: **pending screening** (also recorded in every stored council run).
+
+## Council gates (desk Sharp)
 
 All four must pass before a call is published (`apps/worker/src/council/gates.config.ts`; data in `research/evidence/gate-analysis.json`: 58 fixtures Dec 3–8, all with ESPN summaries and DraftKings 1X2 odds).
 
@@ -57,6 +80,10 @@ All four must pass before a call is published (`apps/worker/src/council/gates.co
 | Evidence | ≥ 2 providers; ≥ 1 citation per vote; ≥ 4 distinct citations; ≥ 3 of 4 non-skeptic roles agree; skeptic can veto | no call rests on one feed, one stat or one voice |
 | Confidence | council probability beats the fair price by ≥ 6 points | more than the median bookmaker margin (5.6%) |
 | Confidence | between 40% and 90% | 40% ≈ weakest favourite seen (p10 39.7%); 90% is above the strongest (82.6%) |
+
+## Test market E2E (backup, not a real match)
+
+`scripts/e2e.ts` runs the full lifecycle on a devnet market named "PRECALL TEST MARKET (not a real match)", with two test-only desks so test calls never enter the Sharp or Volume records. It covers a Win, a Loss (unlockers refunded plus a capped share) and an unlock paid by the relayer. Any recording of it is labelled "test market".
 
 ## Build
 
