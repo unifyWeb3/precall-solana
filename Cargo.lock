@@ -2016,6 +2016,7 @@ dependencies = [
  "anchor-lang",
  "anchor-spl",
  "base64 0.22.1",
+ "bytemuck",
  "litesvm",
  "serde_json",
  "solana-account",

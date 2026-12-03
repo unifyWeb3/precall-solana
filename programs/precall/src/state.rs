@@ -171,3 +171,28 @@ pub struct Claimed {
     pub to: Pubkey,
     pub amount: u64,
 }
+
+pub const BACKUP_SEED: &[u8] = b"backup";
+/// Every reveal payload is padded to this many plaintext bytes before encryption, so the
+/// ciphertext length says nothing about the outcome or the length of the reasoning.
+pub const BACKUP_PLAINTEXT_LEN: usize = 8192;
+/// libsodium secretbox: XSalsa20-Poly1305, 24-byte nonce, 16-byte MAC.
+pub const BACKUP_NONCE_LEN: usize = 24;
+pub const BACKUP_CIPHERTEXT_LEN: usize = BACKUP_PLAINTEXT_LEN + 16;
+
+/// Encrypted off-machine copy of a call's reveal secret (outcome, salt, reasoning), written by
+/// the desk before it publishes. The program never sees the key and cannot read it; it only
+/// stores bytes and returns the rent once the call is settled or closed.
+/// Zero-copy: 8 KiB is too large to deserialize onto the BPF stack.
+#[account(zero_copy)]
+pub struct RevealBackup {
+    pub call: Pubkey,
+    pub authority: Pubkey,
+    pub nonce: [u8; BACKUP_NONCE_LEN],
+    pub ciphertext: [u8; BACKUP_CIPHERTEXT_LEN],
+    pub bump: u8,
+}
+
+impl RevealBackup {
+    pub const SPACE: usize = 8 + 32 + 32 + BACKUP_NONCE_LEN + BACKUP_CIPHERTEXT_LEN + 1;
+}

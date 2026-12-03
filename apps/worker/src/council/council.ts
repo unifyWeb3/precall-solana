@@ -53,6 +53,8 @@ export interface RoleCall {
   attempts: number;
   cached: boolean;
   usage: LlmUsage;
+  firstTryValid: boolean;
+  ms?: number;
   error?: string;
 }
 export interface CouncilRun {
@@ -73,10 +75,10 @@ export async function runCouncil(packet: EvidencePacket, llm: LlmClient): Promis
   for (const role of VOTING_ROLES) {
     const r = await llm.completeJson({ system: `${COMMON}\n\n${ROLE_FOCUS[role]}`, user, schema: Vote, schemaName: "vote" });
     votes[role] = r.value;
-    calls.push({ role, ok: r.value !== null, attempts: r.attempts, cached: r.cached, usage: r.usage, ...(r.error ? { error: r.error } : {}) });
+    calls.push({ role, ok: r.value !== null, attempts: r.attempts, cached: r.cached, usage: r.usage, firstTryValid: r.firstTryValid, ms: r.ms, ...(r.error ? { error: r.error } : {}) });
   }
   const voteText = VOTING_ROLES.map((r) => `${r}: ${JSON.stringify(votes[r])}`).join("\n");
   const s = await llm.completeJson({ system: `${COMMON}\n\n${SKEPTIC}`, user: `${user}\n\nVotes:\n${voteText}`, schema: Skeptic, schemaName: "skeptic_review" });
-  calls.push({ role: "skeptic", ok: s.value !== null, attempts: s.attempts, cached: s.cached, usage: s.usage, ...(s.error ? { error: s.error } : {}) });
+  calls.push({ role: "skeptic", ok: s.value !== null, attempts: s.attempts, cached: s.cached, usage: s.usage, firstTryValid: s.firstTryValid, ms: s.ms, ...(s.error ? { error: s.error } : {}) });
   return { provider: llm.provider, model: llm.model, eventId: packet.eventId, ranAt: new Date().toISOString(), votes, skeptic: s.value, calls };
 }

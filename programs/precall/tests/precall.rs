@@ -959,3 +959,115 @@ fn paused_blocks_publish_and_unlock() {
     );
     expect_err(w.h.send(ix, &[&u]), PrecallError::NotAdmin);
 }
+
+// ---------- reveal backups ----------
+
+fn backup_pda(call: &Pubkey) -> Pubkey {
+    pda(&[BACKUP_SEED, call.as_ref()])
+}
+
+fn init_backup_ix(authority: &Pubkey, group: &Pubkey, nonce: [u8; 24]) -> Instruction {
+    let desk = pda(&[DESK_SEED, authority.as_ref()]);
+    let call = pda(&[CALL_SEED, desk.as_ref(), group.as_ref()]);
+    Instruction::new_with_bytes(
+        pid(),
+        &precall::instruction::InitBackup { nonce }.data(),
+        precall::accounts::InitBackup {
+            authority: *authority,
+            desk,
+            market_group: *group,
+            call,
+            backup: backup_pda(&call),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
+    )
+}
+
+fn write_backup_ix(authority: &Pubkey, backup: &Pubkey, offset: u32, data: Vec<u8>) -> Instruction {
+    Instruction::new_with_bytes(
+        pid(),
+        &precall::instruction::WriteBackup { offset, data }.data(),
+        precall::accounts::WriteBackup { authority: *authority, backup: *backup }.to_account_metas(None),
+    )
+}
+
+fn close_backup_ix(authority: &Pubkey, call: &Pubkey) -> Instruction {
+    Instruction::new_with_bytes(
+        pid(),
+        &precall::instruction::CloseBackup {}.data(),
+        precall::accounts::CloseBackup { authority: *authority, backup: backup_pda(call), call: *call }.to_account_metas(None),
+    )
+}
+
+const BK_NONCE: usize = 8 + 32 + 32;
+const BK_CT: usize = BK_NONCE + BACKUP_NONCE_LEN;
+
+#[test]
+fn reveal_backup_write_read_and_close_after_settle() {
+    let mut w = world();
+    let desk = w.h.desk_kp.insecure_clone();
+    let ix = init_backup_ix(&desk.pubkey(), &w.group, [9u8; 24]);
+    w.h.send(ix, &[&desk]).unwrap();
+    let bk = backup_pda(&w.call);
+
+    // Fixed-size account; chunked writes land at their offsets.
+    let ct: Vec<u8> = (0..BACKUP_CIPHERTEXT_LEN).map(|i| (i * 7 % 251) as u8).collect();
+    for (i, chunk) in ct.chunks(900).enumerate() {
+        let ix = write_backup_ix(&desk.pubkey(), &bk, (i * 900) as u32, chunk.to_vec());
+        w.h.send(ix, &[&desk]).unwrap();
+    }
+    let acc = w.h.svm.get_account(&bk).unwrap();
+    assert_eq!(acc.data.len(), RevealBackup::SPACE);
+    assert_eq!(&acc.data[8..40], w.call.as_ref());
+    assert_eq!(&acc.data[40..72], desk.pubkey().as_ref());
+    assert_eq!(&acc.data[BK_NONCE..BK_CT], &[9u8; 24]);
+    assert_eq!(&acc.data[BK_CT..BK_CT + BACKUP_CIPHERTEXT_LEN], ct.as_slice());
+
+    // Nobody else can write; writes cannot run past the end or be empty.
+    let other = Keypair::new();
+    w.h.svm.airdrop(&other.pubkey(), 1_000_000_000).unwrap();
+    expect_err(w.h.send(write_backup_ix(&other.pubkey(), &bk, 0, vec![1]), &[&other]), PrecallError::NotBackupAuthority);
+    let end = (BACKUP_CIPHERTEXT_LEN - 1) as u32;
+    expect_err(w.h.send(write_backup_ix(&desk.pubkey(), &bk, end, vec![1, 2]), &[&desk]), PrecallError::BackupOutOfRange);
+    expect_err(w.h.send(write_backup_ix(&desk.pubkey(), &bk, 0, vec![]), &[&desk]), PrecallError::BackupOutOfRange);
+
+    // Not closable while the call is open; closable (rent back to the desk) once settled.
+    let call = w.call;
+    expect_err(w.h.send(close_backup_ix(&desk.pubkey(), &call), &[&desk]), PrecallError::BackupCallNotSettled);
+    let pick = w.pick;
+    w.h.set_time(KICKOFF + 60);
+    reveal(&mut w, pick).unwrap();
+    resolve_and_settle(&mut w, pick, KICKOFF + 3 * 3600);
+    expect_err(w.h.send(close_backup_ix(&other.pubkey(), &call), &[&other]), PrecallError::NotBackupAuthority);
+    let rent = w.h.svm.get_account(&bk).unwrap().lamports;
+    let before = w.h.svm.get_balance(&desk.pubkey()).unwrap();
+    w.h.send(close_backup_ix(&desk.pubkey(), &call), &[&desk]).unwrap();
+    assert!(w.h.svm.get_account(&bk).map(|a| a.lamports == 0).unwrap_or(true));
+    assert_eq!(w.h.svm.get_balance(&desk.pubkey()).unwrap(), before + rent - 5_000);
+}
+
+#[test]
+fn reveal_backup_only_for_own_call_and_closable_if_never_published() {
+    let mut w = world();
+    // Another desk cannot create the backup account for this desk's call address.
+    let intruder = Keypair::new();
+    w.h.svm.airdrop(&intruder.pubkey(), 1_000_000_000).unwrap();
+    let cfg = w.h.config;
+    w.h.send(H::init_desk_ix(&intruder.pubkey(), &cfg), &[&intruder]).unwrap();
+    let mut ix = init_backup_ix(&intruder.pubkey(), &w.group, [1u8; 24]);
+    ix.accounts[3].pubkey = w.call; // the victim's call PDA
+    ix.accounts[4].pubkey = backup_pda(&w.call);
+    let err = w.h.send(ix, &[&intruder]).expect_err("seeds must bind the call to the signer's desk");
+    assert!(err.contains("Custom(2006)"), "expected ConstraintSeeds, got {err}");
+
+    // A backup for a call that was never published (e.g. publish failed) can be closed.
+    let resolver = w.h.resolver.pubkey();
+    let g2 = w.h.install_group(&resolver, KICKOFF + POST_LOCK + 600);
+    let d = w.h.desk_kp.insecure_clone();
+    w.h.send(init_backup_ix(&d.pubkey(), &g2, [2u8; 24]), &[&d]).unwrap();
+    let call2 = w.h.call_pda(&g2);
+    assert!(w.h.svm.get_account(&call2).map(|a| a.data.is_empty()).unwrap_or(true));
+    w.h.send(close_backup_ix(&d.pubkey(), &call2), &[&d]).unwrap();
+    assert!(w.h.svm.get_account(&backup_pda(&call2)).map(|a| a.lamports == 0).unwrap_or(true));
+}

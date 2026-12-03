@@ -76,6 +76,18 @@ pub mod precall {
         instructions::claim::claim_unlocker(ctx)
     }
 
+    pub fn init_backup(ctx: Context<InitBackup>, nonce: [u8; 24]) -> Result<()> {
+        instructions::backup::init_backup(ctx, nonce)
+    }
+
+    pub fn write_backup(ctx: Context<WriteBackup>, offset: u32, data: Vec<u8>) -> Result<()> {
+        instructions::backup::write_backup(ctx, offset, data)
+    }
+
+    pub fn close_backup(ctx: Context<CloseBackup>) -> Result<()> {
+        instructions::backup::close_backup(ctx)
+    }
+
     pub fn close_call(ctx: Context<CloseCall>) -> Result<()> {
         instructions::claim::close_call(ctx)
     }

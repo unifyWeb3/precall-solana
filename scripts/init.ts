@@ -18,7 +18,7 @@ const BPF_UPGRADEABLE = new PublicKey("BPFLoaderUpgradeab1e111111111111111111111
 // Program config. One-line reasons; README mirrors these.
 const CONFIG = {
   settlementDelaySecs: 600, // 10 min between seeing the pm-AMM resolution and moving money: time to catch a bad resolution
-  revealWindowSecs: 12 * 3600, // a reveal deadline can be at most 12 h after kickoff (worker uses kickoff + 4 h)
+  revealWindowSecs: 24 * 3600, // reveal deadline = kickoff + 24 h for new calls (worker reveals at kickoff + 15-20 min, after the liquidity withdraw); 24 h leaves a day to restore a lost secret from backup
   minPostLockTradingSecs: 7200, // markets end at kickoff + 2h30; >= 2 h refuses a market ending near kickoff, where pm-AMM depth L0*sqrt(T-t) is thinnest
   minBond: 1_000_000, // 1 mUSDC (6 decimals): smallest bond worth a call
   penaltyBps: 5_000, // a losing desk forfeits at least half its bond (program floor)
@@ -82,7 +82,38 @@ async function main() {
       })
       .rpc();
     log(`init_config: config ${configPda.toBase58()}, insurance vault ${insurance.toBase58()}`, "program config + insurance vault", sig);
-  } else console.log(`config exists: ${configPda.toBase58()}`);
+  } else {
+    console.log(`config exists: ${configPda.toBase58()}`);
+    // Keep the live config in step with CONFIG above (admin-signed update_config).
+    const live = await (program("admin").account as any).config.fetch(configPda);
+    const want = {
+      settlementDelaySecs: CONFIG.settlementDelaySecs,
+      revealWindowSecs: CONFIG.revealWindowSecs,
+      minPostLockTradingSecs: CONFIG.minPostLockTradingSecs,
+      minBond: CONFIG.minBond,
+      penaltyBps: CONFIG.penaltyBps,
+      payoutCapBps: CONFIG.payoutCapBps,
+    };
+    const diff = Object.entries(want).filter(([k, v]) => Number(live[k]) !== v);
+    if (diff.length) {
+      const sig = await program("admin")
+        .methods.updateConfig({
+          admin: live.admin,
+          resolver: live.resolver,
+          relayer: live.relayer,
+          pmAmmProgram: live.pmAmmProgram,
+          settlementDelaySecs: new BN(want.settlementDelaySecs),
+          revealWindowSecs: new BN(want.revealWindowSecs),
+          minPostLockTradingSecs: new BN(want.minPostLockTradingSecs),
+          minBond: new BN(want.minBond),
+          penaltyBps: want.penaltyBps,
+          payoutCapBps: want.payoutCapBps,
+        })
+        .accountsPartial({ admin: loadKey("admin").publicKey, config: configPda })
+        .rpc();
+      log(`update_config: ${diff.map(([k, v]) => `${k} ${Number(live[k])} -> ${v}`).join(", ")}`, "config sync from scripts/init.ts", sig);
+    }
+  }
 
   for (const [key, name] of DESKS) {
     const authority = loadKey(key).publicKey;
@@ -106,6 +137,7 @@ async function main() {
         penaltyBps: cfg.penaltyBps,
         payoutCapBps: cfg.payoutCapBps,
         minPostLockTradingSecs: cfg.minPostLockTradingSecs.toString(),
+        revealWindowSecs: cfg.revealWindowSecs.toString(),
       },
       null,
       2,

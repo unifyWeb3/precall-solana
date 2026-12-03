@@ -5,13 +5,17 @@
   "type": "module",
   "scripts": {
     "test": "node --import tsx --test test/*.test.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "tick": "tsx src/bin/tick.ts",
+    "loop": "while true; do tsx src/bin/tick.ts; sleep 120; done"
   },
   "dependencies": {
     "@precall/sdk": "workspace:*",
+    "libsodium-wrappers": "0.8.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/libsodium-wrappers": "0.8.2",
     "@types/node": "^24.0.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2"

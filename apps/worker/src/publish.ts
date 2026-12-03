@@ -16,6 +16,8 @@ import { evaluateGates, OUTCOMES, type GateResult, type MarketCheck } from "./co
 import type { LlmClient } from "./council/llm.ts";
 import { impactPts, lEffAtKickoff, POST_KICKOFF_H, requiredSeedRaw } from "./sources/liquidity.ts";
 import type { Fixture } from "./funnel.ts";
+import { backupRevealSecret } from "./reveal/backup.ts";
+import { saveLocal, type RevealPayload } from "./reveal/secrets.ts";
 
 const U = 1_000_000;
 export const CALL_TERMS = {
@@ -23,8 +25,6 @@ export const CALL_TERMS = {
   bondRaw: 20 * U,
   /** Flat unlock price (approved): 1 mUSDC, a tenth of the in-app faucet drop. */
   unlockPriceRaw: 1 * U,
-  /** Reveal deadline: kickoff + 4 h (program allows up to 12 h). */
-  revealAfterKickoffSecs: 4 * 3600,
   /** Seed headroom over the minimum the liquidity gate needs. */
   seedHeadroom: 1.15,
 };
@@ -128,6 +128,8 @@ export async function publishFixture(opts: {
 
   // 3) Gates again on the real market, then publish.
   const program = (kp: Keypair): any => new Program(idl as never, new AnchorProvider(connection, new Wallet(kp), { commitment: "confirmed" })); // eslint-disable-line @typescript-eslint/no-explicit-any
+  // Reveal deadline = lock + the on-chain config's reveal window (set in scripts/init.ts: 24 h).
+  const revealWindowSecs = Number((await program(opts.keys.treasury).account.config.fetch(configPda())).revealWindowSecs);
   for (const w of wanted) {
     const d = report.decisions.find((x) => x.desk === w.desk)!;
     const g = DESK_GATES[w.desk].gates;
@@ -155,16 +157,19 @@ export async function publishFixture(opts: {
     };
     const rsha = reasoningHash(reasoning);
     const commitment = computeCommitment(call, w.outcome as Outcome, salt, rsha);
-    // Write the secret before sending: a crash after publish must not lose the reveal.
-    const secretFile = path.join(PRIVATE_DIR, `call-${call.toBase58()}.json`);
-    fs.writeFileSync(secretFile, JSON.stringify({ call: call.toBase58(), desk: w.desk, group: market.group.toBase58(), outcome: w.outcome, salt: Buffer.from(salt).toString("hex"), reasoning, reasoningSha256: Buffer.from(rsha).toString("hex"), lockTs: kickTs }, null, 2), { mode: 0o600 });
+    const revealDeadline = kickTs + revealWindowSecs;
+    // Secret first, then its encrypted backups (on-chain account + JSON copy, read back and
+    // decrypted), and only then the commitment: a lost secret would force a NoReveal.
+    const payload: RevealPayload = { v: 1, call: call.toBase58(), desk: w.desk, deskAuthority: kp.publicKey.toBase58(), group: market.group.toBase58(), outcome: w.outcome, salt: Buffer.from(salt).toString("hex"), reasoning, reasoningSha256: Buffer.from(rsha).toString("hex"), lockTs: kickTs, revealDeadline };
+    saveLocal(payload);
+    await backupRevealSecret({ connection, desk: kp, group: market.group, payload, log: (what, sig) => opts.log(`desk ${DESK_GATES[w.desk].name}: ${what}`, sig) });
     const sig = await program(kp)
       .methods.publishCall({
         commitment: Array.from(commitment),
         bond: new BN(CALL_TERMS.bondRaw),
         unlockPrice: new BN(CALL_TERMS.unlockPriceRaw),
         lockTs: new BN(kickTs),
-        revealDeadline: new BN(kickTs + CALL_TERMS.revealAfterKickoffSecs),
+        revealDeadline: new BN(revealDeadline),
         gatesBitmap: d.final.bitmap,
         confidenceBps: Math.round(d.final.confidence! * 10_000),
       })

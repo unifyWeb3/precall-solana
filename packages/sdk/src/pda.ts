@@ -20,3 +20,7 @@ export function vaultPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
 export function unlockPda(call: PublicKey, beneficiary: PublicKey, programId = PRECALL_PROGRAM_ID) {
   return PublicKey.findProgramAddressSync([enc("unlock"), call.toBytes(), beneficiary.toBytes()], programId)[0];
 }
+/** Encrypted reveal-secret backup for a call (program account RevealBackup). */
+export function backupPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("backup"), call.toBytes()], programId)[0];
+}

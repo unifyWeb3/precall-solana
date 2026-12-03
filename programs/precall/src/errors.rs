@@ -70,4 +70,10 @@ pub enum PrecallError {
     DeskCannotUnlock,
     #[msg("Arithmetic overflow.")]
     MathOverflow,
+    #[msg("Backup write is outside the ciphertext or empty.")]
+    BackupOutOfRange,
+    #[msg("Only the desk that wrote the backup can change or close it.")]
+    NotBackupAuthority,
+    #[msg("The backup can be closed only after its call is settled or closed.")]
+    BackupCallNotSettled,
 }

@@ -30,6 +30,7 @@ async function probeMode(model: string): Promise<JsonMode> {
   return "prompt";
 }
 
+fs.mkdirSync(path.join(ROOT, "research/evidence/council-screen"), { recursive: true });
 const report: Record<string, unknown>[] = [];
 for (const model of process.argv.slice(2)) {
   const mode = await probeMode(model);
@@ -37,6 +38,7 @@ for (const model of process.argv.slice(2)) {
   const t0 = Date.now();
   let firstTry = 0, valid = 0, calls = 0, citeOk = 0, citeAll = 0, abstain = 0, prompt = 0, completion = 0;
   const errors: string[] = [];
+  const latencies: number[] = [];
   for (const p of packets) {
     try {
       const run = await runCouncil(p, llm);
@@ -44,7 +46,9 @@ for (const model of process.argv.slice(2)) {
       for (const c of run.calls) {
         calls++;
         if (c.ok) valid++;
-        if (c.ok && c.attempts <= 1) firstTry++;
+        if (c.firstTryValid) firstTry++;
+        if (c.ms !== undefined) latencies.push(c.ms);
+        console.log(`${model} ${p.eventId} ${c.role}: ${c.ok ? "valid" : "NO VOTE"}${c.firstTryValid ? " (first try)" : ""}${c.cached ? " [cache]" : ""} ${c.ms !== undefined ? `${Math.round(c.ms / 1000)}s` : ""}${c.error ? ` ${c.error.slice(0, 120)}` : ""}`);
         prompt += c.usage.promptTokens;
         completion += c.usage.completionTokens;
         if (c.error) errors.push(`${p.eventId}/${c.role}: ${c.error.slice(0, 120)}`);
@@ -59,10 +63,12 @@ for (const model of process.argv.slice(2)) {
       fs.writeFileSync(path.join(ROOT, `research/evidence/council-screen/${model.replace("/", "__")}-${p.eventId}.json`), JSON.stringify(run, null, 2));
     } catch (e) {
       errors.push(`${p.eventId}: ${(e as Error).message.slice(0, 200)}`);
+      console.log(`${model} ${p.eventId}: council run threw: ${(e as Error).message.slice(0, 200)}`);
     }
   }
-  const row = { model, jsonMode: mode, calls, valid, firstTry, citationValidity: citeAll ? +(citeOk / citeAll).toFixed(3) : null, abstainVotes: abstain, promptTokens: prompt, completionTokens: completion, seconds: Math.round((Date.now() - t0) / 1000), errors };
+  latencies.sort((a, b) => a - b);
+  const row = { model, jsonMode: mode, calls, valid, firstTry, firstTryRate: calls ? +(firstTry / calls).toFixed(3) : null, medianSecondsPerCall: latencies.length ? Math.round(latencies[Math.floor(latencies.length / 2)]! / 1000) : null, latencySamples: latencies.length, citationValidity: citeAll ? +(citeOk / citeAll).toFixed(3) : null, abstainVotes: abstain, promptTokens: prompt, completionTokens: completion, seconds: Math.round((Date.now() - t0) / 1000), errors };
   console.log(JSON.stringify(row));
   report.push(row);
 }
-fs.writeFileSync(path.join(ROOT, `research/evidence/council-screen/screen-${Date.now()}.json`), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(ROOT, `research/evidence/council-screen/screen-${process.argv.slice(2).map((m) => m.split("/")[1]).join("+")}-${Date.now()}.json`), JSON.stringify(report, null, 2));

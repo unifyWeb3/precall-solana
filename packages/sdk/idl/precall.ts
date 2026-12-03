@@ -197,6 +197,40 @@ export type Precall = {
       "args": []
     },
     {
+      "name": "closeBackup",
+      "discriminator": [
+        39,
+        155,
+        229,
+        95,
+        93,
+        228,
+        20,
+        216
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "backup"
+          ]
+        },
+        {
+          "name": "backup",
+          "writable": true
+        },
+        {
+          "name": "call",
+          "relations": [
+            "backup"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "closeCall",
       "discriminator": [
         117,
@@ -269,6 +303,114 @@ export type Precall = {
         }
       ],
       "args": []
+    },
+    {
+      "name": "initBackup",
+      "discriminator": [
+        123,
+        52,
+        223,
+        125,
+        243,
+        100,
+        220,
+        63
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "desk"
+          ]
+        },
+        {
+          "name": "desk",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "marketGroup"
+        },
+        {
+          "name": "call",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  97,
+                  108,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "desk"
+              },
+              {
+                "kind": "account",
+                "path": "marketGroup"
+              }
+            ]
+          }
+        },
+        {
+          "name": "backup",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  99,
+                  107,
+                  117,
+                  112
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": {
+            "array": [
+              "u8",
+              24
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "initConfig",
@@ -1154,6 +1296,42 @@ export type Precall = {
           }
         }
       ]
+    },
+    {
+      "name": "writeBackup",
+      "discriminator": [
+        33,
+        140,
+        51,
+        27,
+        225,
+        117,
+        51,
+        39
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "backup"
+          ]
+        },
+        {
+          "name": "backup",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "offset",
+          "type": "u32"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -1194,6 +1372,19 @@ export type Precall = {
         158,
         166,
         73
+      ]
+    },
+    {
+      "name": "revealBackup",
+      "discriminator": [
+        17,
+        252,
+        118,
+        111,
+        221,
+        106,
+        50,
+        72
       ]
     },
     {
@@ -1460,6 +1651,21 @@ export type Precall = {
       "code": 6033,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6034,
+      "name": "backupOutOfRange",
+      "msg": "Backup write is outside the ciphertext or empty."
+    },
+    {
+      "code": 6035,
+      "name": "notBackupAuthority",
+      "msg": "Only the desk that wrote the backup can change or close it."
+    },
+    {
+      "code": 6036,
+      "name": "backupCallNotSettled",
+      "msg": "The backup can be closed only after its call is settled or closed."
     }
   ],
   "types": [
@@ -1984,6 +2190,54 @@ export type Precall = {
           {
             "name": "ts",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "revealBackup",
+      "docs": [
+        "Encrypted off-machine copy of a call's reveal secret (outcome, salt, reasoning), written by",
+        "the desk before it publishes. The program never sees the key and cannot read it; it only",
+        "stores bytes and returns the rent once the call is settled or closed.",
+        "Zero-copy: 8 KiB is too large to deserialize onto the BPF stack."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "call",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "nonce",
+            "type": {
+              "array": [
+                "u8",
+                24
+              ]
+            }
+          },
+          {
+            "name": "ciphertext",
+            "type": {
+              "array": [
+                "u8",
+                8208
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
