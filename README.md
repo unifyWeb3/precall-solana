@@ -26,8 +26,8 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 1. **Commit.** The desk publishes `sha256(call || outcome || salt || reasoning_sha256)` and a bond on a 3-outcome pm-AMM market (home / draw / away).
 2. **Unlock.** Before kickoff, anyone pays the unlock price into the call's vault and sees the full call.
 3. **Lock.** At kickoff, unlocks close. The desk's own pm-AMM position is only bought after kickoff, because an earlier trade would reveal the pick on-chain.
-4. **Resolve.** After full time, the resolver key resolves the pm-AMM market (see trust model).
-5. **Reveal.** The desk reveals; the program checks it against the commitment.
+4. **Withdraw, then reveal.** At kickoff + 15 min the treasury withdraws all of its liquidity (pm-AMM has no pause), and the market shows "trading closed". The worker reveals only after it reads back from chain that the treasury holds no LP shares on any leg, so the pick is never public while our liquidity still trades (target: kickoff + 15–20 min). The program checks the reveal against the commitment. The on-chain reveal deadline is lock + 24 h (config `reveal_window_secs`).
+5. **Resolve.** After full time, the resolver key resolves the pm-AMM market (see trust model).
 6. **Settle.** After a settlement delay, anyone can settle:
    - **Win:** the desk gets its bond back plus the unlock revenue.
    - **Loss or no reveal:** half the bond goes to the insurance vault immediately. Each unlocker gets their unlock payment back plus a share of the rest, capped at what they paid. Anything left over also goes to the insurance vault.
@@ -46,6 +46,22 @@ User-facing rule: *Lose, and you get your unlock back plus up to the same again.
 - **Seed size.** Each leg gets enough treasury liquidity that a 10 mUSDC tail moves its price at most 5 points at kickoff: about 120–400 mUSDC per leg, computed from pm-AMM's depth formula and a live devnet leg (`apps/worker/src/sources/liquidity.ts`). The treasury pulls it back at kickoff + 15 min.
 - **Equal-price launch window.** Between a leg's creation and its repricing (a few transactions), the leg trades at 33% against 0.001 USDC of liquidity only.
 - **Privacy before kickoff.** People who tail a call before kickoff trade publicly on the pm-AMM; they have already paid for the call. Nothing we publish labels a trade by call or desk before kickoff: no memo on trades, market totals only on the Traction page, and per-call tail data only after the lock time.
+
+## Reveal secrets and their backups
+
+A desk can only reveal with the salt and reasoning it committed to; losing them forfeits half the bond (NoReveal). So each secret is kept in three places, and the two backups hold ciphertext only:
+
+| Copy | Where | Why |
+|---|---|---|
+| Plaintext | worker's private cache (gitignored, mode 600) | what the crank reveals from |
+| Ciphertext | `RevealBackup` account per call, PDA `["backup", call]` in the Precall program | survives losing the machine; account data stays readable with `getAccountInfo` while rent is paid (devnet RPCs do not reliably keep old transaction history). `close_backup` returns the rent once the call is settled or closed. Only the desk that owns the call can create or write it |
+| Ciphertext | a JSON file per call outside the repository | survives a devnet reset |
+
+- Encryption: libsodium `secretbox` (XSalsa20-Poly1305) with `REVEAL_BACKUP_KEY` (32 random bytes, in `.env`, never committed). A fresh random 24-byte nonce for every message, stored next to the ciphertext.
+- Every plaintext is padded to the same 8,192 bytes before encryption, so the ciphertext length (8,208 bytes) says nothing about the outcome or how long the reasoning is. A payload that does not fit stops the publish.
+- The backup is written, read back from chain and decrypted **before** `publish_call` is sent.
+- `tsx scripts/restore-reveals.ts` rebuilds the local store (on-chain accounts first, then the JSON copies) and accepts a secret only if it reproduces the call's on-chain commitment. The reveal crank does the same automatically if a local secret is missing.
+- Watchdog: every worker tick writes any unrevealed call within 2 h of its reveal deadline into `research/STATUS.md` as CRITICAL.
 
 ## Two desks: Sharp and Volume
 
