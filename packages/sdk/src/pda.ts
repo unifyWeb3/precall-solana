@@ -1,0 +1,22 @@
+import { PublicKey } from "@solana/web3.js";
+
+// Precall program id (devnet). Must match declare_id! in programs/precall/src/lib.rs and Anchor.toml.
+export const PRECALL_PROGRAM_ID = new PublicKey("AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS");
+
+const enc = (s: string) => new TextEncoder().encode(s);
+
+export function configPda(programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("config")], programId)[0];
+}
+export function deskPda(authority: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("desk"), authority.toBytes()], programId)[0];
+}
+export function callPda(desk: PublicKey, marketGroup: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("call"), desk.toBytes(), marketGroup.toBytes()], programId)[0];
+}
+export function vaultPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("vault"), call.toBytes()], programId)[0];
+}
+export function unlockPda(call: PublicKey, beneficiary: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("unlock"), call.toBytes(), beneficiary.toBytes()], programId)[0];
+}

@@ -1,0 +1,23 @@
+[toolchain]
+anchor_version = "1.2.2"
+solana_version = "4.1.2"
+package_manager = "pnpm"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+precall = "AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS"
+
+[programs.devnet]
+precall = "AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS"
+
+[provider]
+cluster = "devnet"
+wallet = "keys/upgrade-authority.json"
+
+[scripts]
+# Program tests run in LiteSVM against the built .so and cloned pm-AMM devnet accounts.
+# Run with: anchor test --skip-local-validator
+test = "cargo test -p precall -- --test-threads=4"

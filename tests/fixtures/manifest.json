@@ -1,0 +1,33 @@
+{
+  "cluster": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "clonedAt": "2026-12-03T10:32:19.816Z",
+  "pmAmm": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+  "open3": {
+    "pubkey": "3eYJbu8kdzifEC4jkNMFN6227FYK7deWECcZW7YVm4Zq",
+    "authority": "7eNjo6acoJTs3bMgrSCu2H919TbttEvWjEtjiVR99ttN",
+    "endTs": 1796753298,
+    "legCount": 3,
+    "resolved": false,
+    "winningLeg": 255,
+    "file": "group-open3.json"
+  },
+  "resolved3": {
+    "pubkey": "2BbCGF14cs5NwShKJ1PHA9HbKNC7mSzhLkpRg1yxaB3c",
+    "authority": "JDq9QVGaPaW3UXbHjPng2qQmMMgWhWeraNECznhXbnUi",
+    "endTs": 1796153519,
+    "legCount": 3,
+    "resolved": true,
+    "winningLeg": 0,
+    "file": "group-resolved3.json"
+  },
+  "cancelled": {
+    "pubkey": "AJd4CpfzCyimJo3mC2yaQxuwRNkUUDe4um2jcHeY62y",
+    "authority": "JDq9QVGaPaW3UXbHjPng2qQmMMgWhWeraNECznhXbnUi",
+    "endTs": 1795265744,
+    "legCount": 3,
+    "resolved": true,
+    "winningLeg": 255,
+    "file": "group-cancelled.json"
+  }
+}
