@@ -532,11 +532,12 @@ fn real_devnet_fixtures_decode() {
 #[test]
 fn happy_path_win() {
     let mut w = world();
+    let pick = w.pick;
     let u = user(&mut w, 10_000_000);
     unlock_as(&mut w, &u).unwrap();
     w.h.set_time(KICKOFF + 60);
-    reveal(&mut w, w.pick).unwrap();
-    resolve_and_settle(&mut w, w.pick, KICKOFF + 3 * 3600);
+    reveal(&mut w, pick).unwrap();
+    resolve_and_settle(&mut w, pick, KICKOFF + 3 * 3600);
     assert_eq!(w.h.call_state(&w.call).result, CallResult::Win);
 
     let before = w.h.token_balance(&w.desk_token);
@@ -606,6 +607,7 @@ fn loss_three_unlockers_odd_amounts_sum_exactly() {
 #[test]
 fn no_reveal_pays_unlockers_after_deadline() {
     let mut w = world();
+    let pick = w.pick;
     let u = user(&mut w, 10_000_000);
     unlock_as(&mut w, &u).unwrap();
     // Resolution is observed while the reveal window is still open.
@@ -619,7 +621,7 @@ fn no_reveal_pays_unlockers_after_deadline() {
     expect_err(crank(&mut w, ix), PrecallError::RevealStillOpen);
 
     w.h.set_time(KICKOFF + 4 * 3600 + 1);
-    expect_err(reveal(&mut w, w.pick), PrecallError::RevealWindowClosed);
+    expect_err(reveal(&mut w, pick), PrecallError::RevealWindowClosed);
     let ix = w.h.settle_ix(&w.call);
     crank(&mut w, ix).unwrap();
     assert_eq!(w.h.call_state(&w.call).result, CallResult::NoReveal);
@@ -726,8 +728,9 @@ fn bad_payout_params_rejected() {
 #[test]
 fn wrong_hash_and_reveal_window() {
     let mut w = world();
+    let pick = w.pick;
     // Before kickoff
-    expect_err(reveal(&mut w, w.pick), PrecallError::RevealWindowClosed);
+    expect_err(reveal(&mut w, pick), PrecallError::RevealWindowClosed);
     w.h.set_time(KICKOFF + 60);
     // Wrong outcome (hash mismatch)
     expect_err(reveal(&mut w, 1), PrecallError::CommitmentMismatch);
@@ -737,15 +740,16 @@ fn wrong_hash_and_reveal_window() {
     expect_err(w.h.send(ix, &[&desk]), PrecallError::CommitmentMismatch);
     // Out-of-range outcome
     expect_err(reveal(&mut w, 3), PrecallError::BadOutcome);
-    reveal(&mut w, w.pick).unwrap();
-    expect_err(reveal(&mut w, w.pick), PrecallError::AlreadyRevealed);
+    reveal(&mut w, pick).unwrap();
+    expect_err(reveal(&mut w, pick), PrecallError::AlreadyRevealed);
 }
 
 #[test]
 fn reveal_after_deadline_rejected() {
     let mut w = world();
+    let pick = w.pick;
     w.h.set_time(KICKOFF + 4 * 3600 + 1);
-    expect_err(reveal(&mut w, w.pick), PrecallError::RevealWindowClosed);
+    expect_err(reveal(&mut w, pick), PrecallError::RevealWindowClosed);
 }
 
 #[test]
@@ -891,10 +895,11 @@ fn publish_arg_checks() {
 #[test]
 fn settle_delay_and_double_claims() {
     let mut w = world();
+    let pick = w.pick;
     let u = user(&mut w, 10_000_000);
     unlock_as(&mut w, &u).unwrap();
     w.h.set_time(KICKOFF + 60);
-    reveal(&mut w, w.pick).unwrap();
+    reveal(&mut w, pick).unwrap();
     let ix = w.h.settle_ix(&w.call);
     expect_err(crank(&mut w, ix), PrecallError::ResolutionNotObserved);
     let ix = w.h.observe_ix(&w.call, &w.group);

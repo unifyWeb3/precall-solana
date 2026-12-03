@@ -41,7 +41,7 @@ User-facing rule: *Lose, and you get your unlock back plus up to the same again.
 
 ```bash
 anchor build                          # Anchor 1.2.2, Solana 4.1.2, rustc 1.89.0 (rust-toolchain.toml)
-anchor test --skip-local-validator    # LiteSVM tests against real cloned pm-AMM devnet accounts
+anchor test --skip-local-validator --skip-deploy   # LiteSVM tests against real cloned pm-AMM devnet accounts
 pnpm --filter @precall/sdk test
 ```
 

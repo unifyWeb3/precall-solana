@@ -19,5 +19,5 @@ wallet = "keys/upgrade-authority.json"
 
 [scripts]
 # Program tests run in LiteSVM against the built .so and cloned pm-AMM devnet accounts.
-# Run with: anchor test --skip-local-validator
+# Run with: anchor test --skip-local-validator --skip-deploy
 test = "cargo test -p precall -- --test-threads=4"
