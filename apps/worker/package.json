@@ -8,6 +8,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.16.0",
     "@precall/sdk": "workspace:*",
     "zod": "4.6.7"
   },
