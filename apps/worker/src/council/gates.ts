@@ -1,5 +1,5 @@
 // Deterministic gate evaluation. The model only votes; code decides whether a call is published.
-import { GATE_BITS, GATES } from "./gates.config.ts";
+import { GATE_BITS, GATES, type GateConfig } from "./gates.config.ts";
 import type { EvidencePacket } from "./evidence.ts";
 
 export const OUTCOMES = ["home", "draw", "away"] as const;
@@ -43,7 +43,10 @@ export function evaluateGates(p: {
   skeptic: SkepticReview | null;
   market: MarketCheck;
   now: Date;
+  /** Desk policy; defaults to Sharp (the original thresholds). */
+  gates?: GateConfig;
 }): GateResult {
+  const G: GateConfig = p.gates ?? (GATES as GateConfig);
   const reasons: string[] = [];
   const { packet, market, now } = p;
   const ids = new Set(packet.items.map((i) => i.id));
@@ -53,7 +56,7 @@ export function evaluateGates(p: {
   const leadMin = (Date.parse(packet.kickoff) - now.getTime()) / 60_000;
   const oddsAgeMin = (now.getTime() - Date.parse(market.oddsFetchedAt)) / 60_000;
   const evidenceAgeH = (now.getTime() - Date.parse(packet.fetchedAt)) / 3_600_000;
-  const t = GATES.timing;
+  const t = G.timing;
   if (leadMin < t.minLeadMin) reasons.push(`timing: ${leadMin.toFixed(0)} min to kickoff < ${t.minLeadMin}`);
   else if (leadMin > t.maxLeadH * 60) reasons.push(`timing: ${(leadMin / 60).toFixed(1)} h to kickoff > ${t.maxLeadH} h`);
   else if (oddsAgeMin > t.maxOddsAgeMin) reasons.push(`timing: odds ${oddsAgeMin.toFixed(0)} min old > ${t.maxOddsAgeMin}`);
@@ -61,13 +64,13 @@ export function evaluateGates(p: {
   else bitmap |= GATE_BITS.timing;
 
   // Liquidity
-  const l = GATES.liquidity;
+  const l = G.liquidity;
   if (!(market.impactPtsAtKickoff <= l.maxImpactPtsAtKickoff)) reasons.push(`liquidity: ${l.referenceTradeUsdc} mUSDC tail moves ${market.impactPtsAtKickoff.toFixed(1)} pts > ${l.maxImpactPtsAtKickoff}`);
   else if (!(market.groupDriftPts <= l.maxGroupDriftPts)) reasons.push(`liquidity: leg prices drift ${market.groupDriftPts.toFixed(1)} pts > ${l.maxGroupDriftPts}`);
   else bitmap |= GATE_BITS.liquidity;
 
   // Evidence
-  const e = GATES.evidence;
+  const e = G.evidence;
   const valid = VOTING_ROLES.map((role) => {
     const v = p.votes[role];
     if (!v || v.outcome === "abstain") return null;
@@ -81,7 +84,7 @@ export function evaluateGates(p: {
   const outcome = best.length ? best[0]!.outcome : null;
   const distinct = new Set(best.flatMap((v) => v.cites));
   const formBoth = packet.items.some((i) => i.id.startsWith("form.home.")) && packet.items.some((i) => i.id.startsWith("form.away."));
-  const missing = e.requiredFields.filter((f) => (f === "lastFiveBothTeams" ? !formBoth : !packet.present.has(f)));
+  const missing = e.requiredFields.filter((f) => (f === "lastFiveBothTeams" ? !formBoth : !packet.present.has(f as EvidencePacket["items"][number]["kind"])));
   const unaddressedHigh = (p.skeptic?.counterpoints ?? []).filter(
     (c) => c.severity === "high" && !c.addressedBy.some((r) => best.some((v) => v.role === r)),
   );
@@ -94,7 +97,7 @@ export function evaluateGates(p: {
   else bitmap |= GATE_BITS.evidence;
 
   // Confidence: mean probability of the agreeing roles vs the market price of that outcome.
-  const c = GATES.confidence;
+  const c = G.confidence;
   let confidence: number | null = null;
   let edgePts: number | null = null;
   if (outcome && best.length) {

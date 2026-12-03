@@ -4,6 +4,7 @@
 // pm-AMM source sparkfun-labs/pm-amm @ d5b407b). README lists these values.
 
 export const GATES = {
+  // Desk "Sharp" (selective). These are the original thresholds, unchanged.
   timing: {
     /** Commit at least 45 min before kickoff: a buyer needs time to unlock and tail before lock_ts (unlocks close at kickoff). */
     minLeadMin: 45,
@@ -46,6 +47,49 @@ export const GATES = {
     /** Ceiling 90%: above the strongest favourite seen (82.6%) by a margin; a higher claim is overconfidence and is rejected, not capped. */
     maxConfidence: 0.9,
   },
+} as const;
+
+export type GateConfig = {
+  timing: { minLeadMin: number; maxLeadH: number; maxOddsAgeMin: number; maxEvidenceAgeH: number };
+  liquidity: { referenceTradeUsdc: number; maxImpactPtsAtKickoff: number; maxGroupDriftPts: number };
+  evidence: Omit<(typeof GATES)["evidence"], "requiredFields" | "optionalFields"> & { requiredFields: readonly string[]; optionalFields: readonly string[] };
+  confidence: { minEdgePts: number; minConfidence: number; maxConfidence: number };
+};
+
+/**
+ * Desk "Volume" (prolific). Same timing, liquidity and evidence gates as Sharp (it still needs
+ * the full evidence packet, 3 of 4 roles agreeing and no unanswered skeptic veto); only the two
+ * confidence minimums are lower. Brier scores on the Desks page show which policy is right.
+ */
+export const VOLUME_GATES: GateConfig = {
+  ...GATES,
+  confidence: {
+    /** Edge >= 3 points: half the median bookmaker margin (5.6%); tests whether smaller edges are real instead of assuming they are noise. */
+    minEdgePts: 3,
+    /** Floor 35%: just above the 1/3 base rate of a 3-way market, so the desk can call underdogs and draws Sharp never touches. */
+    minConfidence: 0.35,
+    /** Ceiling unchanged at 90%: overconfidence is rejected for both desks. */
+    maxConfidence: GATES.confidence.maxConfidence,
+  },
+};
+
+export const DESK_GATES = {
+  sharp: { key: "desk-sharp", name: "Sharp", gates: GATES as GateConfig },
+  volume: { key: "desk-volume", name: "Volume", gates: VOLUME_GATES },
+} as const;
+export type DeskId = keyof typeof DESK_GATES;
+
+/**
+ * Funnel only (code checks before any model call). Seed sizing from pm-AMM math
+ * (scripts/debug/impact.ts, calibrated on a live devnet leg: lEff at deposit ~1.58 x USDC deposited).
+ */
+export const FUNNEL = {
+  /** Market opened this many hours before kickoff (publish happens just before, within timing.maxLeadH). */
+  plannedMarketLeadH: 12,
+  /** Most mock USDC the treasury puts in one leg: ~4 concurrent 3-leg markets per 5,000 mUSDC of hourly faucet sweeps. */
+  maxSeedPerLegUsdc: 400,
+  /** Conservative depth per USDC deposited (live leg measured 1.58). */
+  lEffPerUsdcAtDeposit: 1.5,
 } as const;
 
 /** The five council roles, each a separate model call; the skeptic votes last and can veto. */

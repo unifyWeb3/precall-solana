@@ -52,3 +52,15 @@ test("gates: fabricated citations, thin edge, unaddressed skeptic veto and bad t
   const uncited = evaluateGates({ packet, votes: { ...base, tactical: vote("away", 0.5, ["nope"]) }, skeptic: { counterpoints: [] }, market: market([0.29, 0.25, 0.4]), now });
   assert.equal(uncited.bitmap & GATE_BITS.evidence, 0); // 2 valid voters < 3
 });
+
+test("Volume desk passes a 4-point edge that Sharp rejects; both share evidence rules", { skip: !has }, async () => {
+  const { VOLUME_GATES } = await import("../src/council/gates.config.ts");
+  const packet = buildPacket("401879213", JSON.parse(fs.readFileSync(file, "utf8")), fetchedAt);
+  const c = ["odds", "form.away.1", "table.away", "h2h"];
+  const votes = { tactical: vote("away", 0.5, c.slice(0, 2)), stats: vote("away", 0.5, c.slice(2)), squad: vote("away", 0.5, ["odds"]), context: vote("abstain", 0, []) };
+  const args = { packet, votes, skeptic: { counterpoints: [] }, market: market([0.29, 0.25, 0.46]), now };
+  assert.equal(evaluateGates(args).bitmap & GATE_BITS.confidence, 0);
+  assert.equal(evaluateGates({ ...args, gates: VOLUME_GATES }).bitmap, 15);
+  const thinEvidence = { ...votes, stats: vote("away", 0.5, ["nope"]) };
+  assert.equal(evaluateGates({ ...args, votes: thinEvidence, gates: VOLUME_GATES }).bitmap & GATE_BITS.evidence, 0);
+});
