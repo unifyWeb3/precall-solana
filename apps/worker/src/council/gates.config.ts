@@ -1,0 +1,56 @@
+// Council gate thresholds. Council rebuilt for Solana during Dec 1-8, 2026 (the Arc build's code
+// is lost, so no Arc threshold is reused). Every value has a one-line reason. Data:
+// research/evidence/gate-analysis.json (58 ESPN fixtures Dec 3-8 with DraftKings 1X2 odds;
+// pm-AMM source sparkfun-labs/pm-amm @ d5b407b). README lists these values.
+
+export const GATES = {
+  timing: {
+    /** Commit at least 45 min before kickoff: a buyer needs time to unlock and tail before lock_ts (unlocks close at kickoff). */
+    minLeadMin: 45,
+    /** Commit at most 24 h before kickoff: pm-AMM depth is L0*sqrt(T-t), so a market opened 24 h out keeps sqrt(2.5/26.5)=31% of its depth at kickoff vs 22% at 48 h. */
+    maxLeadH: 24,
+    /** The fair-price odds snapshot must be at most 3 h old at publish: odds move with team news. */
+    maxOddsAgeMin: 180,
+    /** Evidence must have been fetched at most 6 h before publish, so the packet reflects the same news cycle. */
+    maxEvidenceAgeH: 6,
+  },
+  liquidity: {
+    /** Reference tail trade: 10 mUSDC, what our in-app faucet gives a new user. */
+    referenceTradeUsdc: 10,
+    /** That trade may move the called leg at most 5 points at kickoff: below the median bookmaker margin (5.6%), so slippage costs a tailer less than a bookmaker would. */
+    maxImpactPtsAtKickoff: 5,
+    /** Sum of leg prices within 3 points of 100%: tighter than the smallest bookmaker margin seen (p10 4.5%); a larger drift means stale or pushed prices. */
+    maxGroupDriftPts: 3,
+  },
+  evidence: {
+    /** Required packet fields: each was present for 58/58 fixtures, so a missing one means a broken feed, not a quiet match. */
+    requiredFields: ["bookmakerOdds", "lastFiveBothTeams", "standings"] as const,
+    /** Lineups are optional: 0/58 fixtures had them 3 days out; requiring them would block every call before team sheets. */
+    optionalFields: ["lineups", "leagueNews"] as const,
+    /** At least 2 independent providers in the packet (ESPN stats + DraftKings odds today); one feed alone can be wrong without anyone noticing. */
+    minProviders: 2,
+    /** Each voting role must cite at least 1 evidence item from the packet; an uncited vote is discarded. */
+    minCitationsPerVote: 1,
+    /** At least 4 distinct evidence items cited across the council, so the call is not built on one stat. */
+    minDistinctCitations: 4,
+    /** At least 3 of the 4 non-skeptic roles (tactical, stats, squad, context) must back the same outcome with valid citations. */
+    minAgreeingRoles: 3,
+    /** The skeptic can veto: any counterpoint it rates "high" that no other role rebuts blocks the call. */
+    skepticVeto: true,
+  },
+  confidence: {
+    /** Council probability must beat the de-vigged market price by at least 6 points: more than the median bookmaker margin (5.6%), so the edge is bigger than what a bookmaker charges. */
+    minEdgePts: 6,
+    /** Floor 40%: about the weakest favourite in the sample (p10 de-vigged favourite 39.7%); below that a "call" is a long shot. */
+    minConfidence: 0.4,
+    /** Ceiling 90%: above the strongest favourite seen (82.6%) by a margin; a higher claim is overconfidence and is rejected, not capped. */
+    maxConfidence: 0.9,
+  },
+} as const;
+
+/** The five council roles, each a separate model call; the skeptic votes last and can veto. */
+export const ROLES = ["tactical", "stats", "squad", "context", "skeptic"] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Program gate bits (programs/precall/src/state.rs): publish_call requires all four. */
+export const GATE_BITS = { timing: 1, liquidity: 2, evidence: 4, confidence: 8 } as const;
