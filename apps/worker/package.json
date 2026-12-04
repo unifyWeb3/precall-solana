@@ -7,7 +7,7 @@
     "test": "node --import tsx --test test/*.test.ts",
     "lint": "tsc --noEmit",
     "tick": "tsx src/bin/tick.ts",
-    "loop": "while true; do tsx src/bin/tick.ts; sleep 120; done"
+    "loop": "tsx src/bin/loop.ts"
   },
   "dependencies": {
     "@precall/sdk": "workspace:*",

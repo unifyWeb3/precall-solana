@@ -14,7 +14,11 @@ const packets = FIXTURES.map((id) => buildPacket(id, JSON.parse(fs.readFileSync(
 
 async function probeMode(model: string): Promise<JsonMode> {
   for (const mode of ["json_schema", "json_object"] as const) {
-    const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+    console.log(`${model}: probing ${mode}`);
+    let res: Response;
+    try {
+      res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+      signal: AbortSignal.timeout(120_000),
       method: "POST",
       headers: { authorization: `Bearer ${process.env.NVIDIA_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({
@@ -24,8 +28,12 @@ async function probeMode(model: string): Promise<JsonMode> {
         response_format: mode === "json_schema" ? { type: "json_schema", json_schema: { name: "t", schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } } } : { type: "json_object" },
       }),
     });
+    } catch (e) {
+      console.log(`${model}: ${mode} -> ${(e as Error).name}; treating as unsupported`);
+      continue;
+    }
     if (res.ok) return mode;
-    await res.text();
+    console.log(`${model}: ${mode} -> HTTP ${res.status} ${(await res.text()).slice(0, 160)}`);
   }
   return "prompt";
 }

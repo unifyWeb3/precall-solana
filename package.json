@@ -13,7 +13,8 @@
     "fixtures": "tsx scripts/clone-fixtures.ts",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "worker:tick": "pnpm --filter @precall/worker tick",
-    "worker:loop": "pnpm --filter @precall/worker loop"
+    "worker:loop": "pnpm --filter @precall/worker loop",
+    "heartbeat:check": "tsx scripts/check-heartbeat.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

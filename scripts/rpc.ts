@@ -8,7 +8,10 @@ export const RPCS = (process.env.RPC_URLS ?? "https://api.devnet.solana.com")
   .filter(Boolean);
 
 let index = 0;
-export const conn = () => new Connection(RPCS[index % RPCS.length]!, "confirmed");
+/** Every RPC request is aborted after this long: a hung request must not stall the worker. */
+export const RPC_TIMEOUT_MS = Number(process.env.RPC_TIMEOUT_MS ?? 30_000);
+const timedFetch = (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(input, { ...init, signal: AbortSignal.timeout(RPC_TIMEOUT_MS) });
+export const conn = () => new Connection(RPCS[index % RPCS.length]!, { commitment: "confirmed", fetch: timedFetch as never });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function retryable(e: unknown) {

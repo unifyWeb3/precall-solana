@@ -30,7 +30,7 @@ export async function groupLegs(connection: Connection, mint: PublicKey, group: 
 
 export type RevealStep = { status: "not-due" | "already-revealed" | "revealed" | "blocked"; detail: string; signatures: string[] };
 
-export async function withdrawThenReveal(opts: { connection: Connection; mint: PublicKey; treasury: Keypair; desk: Keypair; call: PublicKey; now?: number; log: (what: string, sig: string) => void }): Promise<RevealStep> {
+export async function withdrawThenReveal(opts: { connection: Connection; mint: PublicKey; treasury: Keypair; desk: Keypair; call: PublicKey; now?: number; log: (what: string, sig: string) => void; beforeSend?: () => void }): Promise<RevealStep> {
   const { connection, mint, treasury, desk, call } = opts;
   const now = opts.now ?? Math.floor(Date.now() / 1000);
   const p = program(connection, desk);
@@ -44,6 +44,7 @@ export async function withdrawThenReveal(opts: { connection: Connection; mint: P
   // 1) Liquidity out, confirmed by reading the LP positions back (not by the tx result).
   const legs = await groupLegs(connection, mint, c.marketGroup);
   if ((await readLiquidity(connection, mint, treasury.publicKey, legs)).some((l) => l.treasuryShares > 0n)) {
+    opts.beforeSend?.();
     for (const s of await withdrawAllLiquidity({ connection, treasury, collateralMint: mint, legs })) {
       sigs.push(s);
       opts.log(`withdraw treasury liquidity (kickoff + 15 min) on group ${c.marketGroup.toBase58()}`, s);
@@ -60,6 +61,7 @@ export async function withdrawThenReveal(opts: { connection: Connection; mint: P
   if (!Buffer.from(want).equals(Buffer.from(c.commitment))) return { status: "blocked", detail: "CRITICAL: secret does not match the commitment", signatures: sigs };
 
   // 3) Reveal.
+  opts.beforeSend?.();
   const sig = await p.methods
     .reveal(sp.outcome, Array.from(Buffer.from(sp.salt, "hex")), Array.from(Buffer.from(sp.reasoningSha256, "hex")))
     .accountsPartial({ authority: desk.publicKey, desk: deskPda(desk.publicKey), call })
@@ -100,10 +102,12 @@ export async function watchdog(connection: Connection, now = Math.floor(Date.now
 const START = "<!-- WATCHDOG:START (rewritten by the worker every tick) -->";
 const END = "<!-- WATCHDOG:END -->";
 /** Rewrites the watchdog block at the top of research/STATUS.md on every tick. */
-export function writeWatchdog(statusFile: string, hits: WatchdogHit[], at = new Date()): void {
-  const lines = hits.length
-    ? hits.map((h) => `- **CRITICAL** call ${h.call} (desk ${h.desk}) is NOT revealed; reveal deadline ${h.revealDeadline} (${h.minutesLeft >= 0 ? `${h.minutesLeft} min left` : `${-h.minutesLeft} min ago`}). Restore: \`tsx scripts/restore-reveals.ts --call ${h.call}\`, then the crank reveals.`)
-    : [`- Watchdog OK: no unrevealed call within 2 h of its reveal deadline.`];
+export function writeWatchdog(statusFile: string, hits: WatchdogHit[], at = new Date(), extra: string[] = []): void {
+  const lines = [
+    ...extra.map((e) => `- **CRITICAL** ${e}`),
+    ...hits.map((h) => `- **CRITICAL** call ${h.call} (desk ${h.desk}) is NOT revealed; reveal deadline ${h.revealDeadline} (${h.minutesLeft >= 0 ? `${h.minutesLeft} min left` : `${-h.minutesLeft} min ago`}). Restore: \`tsx scripts/restore-reveals.ts --call ${h.call}\`, then the crank reveals.`),
+  ];
+  if (!lines.length) lines.push(`- Watchdog OK: no unrevealed call within 2 h of its reveal deadline; worker heartbeat fresh.`);
   const block = `${START}\n## Reveal watchdog (tick ${at.toISOString().slice(0, 16)}Z)\n${lines.join("\n")}\n${END}`;
   const s = fs.existsSync(statusFile) ? fs.readFileSync(statusFile, "utf8") : "";
   const i = s.indexOf(START);

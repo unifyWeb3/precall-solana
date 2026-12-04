@@ -24,3 +24,7 @@ apps/worker/cache/
 # os/editor
 .DS_Store
 *:Zone.Identifier
+
+# worker runtime: logs, lease and alert state
+logs/
+run/
