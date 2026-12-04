@@ -46,8 +46,26 @@ export function fairPriceFromEspnSummary(summary: unknown): FairPrice | null {
   return null;
 }
 
-export async function fetchEspnSummary(league: string, eventId: string): Promise<unknown> {
-  const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/summary?event=${eventId}`);
-  if (!res.ok) throw new Error(`ESPN summary ${eventId}: HTTP ${res.status}`);
-  return res.json();
+/**
+ * ESPN's public site API is served from two hosts with the same JSON (checked 2026-12-04 with
+ * scripts/debug/espn-host-compare.ts: same keys, fair price and evidence ids). site.api.espn.com
+ * (Akamai) timed out from this machine on 2026-12-04 while site.web.api.espn.com answered, so each
+ * request tries both, 3 rounds, 30 s timeout. Throws if every attempt fails (never stale data).
+ */
+export const ESPN_HOSTS = ["https://site.api.espn.com", "https://site.web.api.espn.com"];
+export async function fetchEspnSummary(league: string, eventId: string, rounds = 3): Promise<{ body: unknown; host: string }> {
+  const errors: string[] = [];
+  for (let r = 0; r < rounds; r++) {
+    for (const host of ESPN_HOSTS) {
+      try {
+        const res = await fetch(`${host}/apis/site/v2/sports/soccer/${league}/summary?event=${eventId}`, { signal: AbortSignal.timeout(30_000) });
+        if (res.ok) return { body: await res.json(), host };
+        errors.push(`${host} HTTP ${res.status}`);
+      } catch (e) {
+        errors.push(`${host} ${(e as Error).message}`);
+      }
+    }
+    await new Promise((res) => setTimeout(res, 3_000 * (r + 1)));
+  }
+  throw new Error(`ESPN summary ${eventId} unavailable: ${errors.slice(-2).join("; ")}`);
 }

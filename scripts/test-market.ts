@@ -40,7 +40,7 @@ const resolver = loadKey("resolver");
 const treasury = loadKey("treasury");
 const user = loadKey("demo-user");
 
-const summary = await fetchEspnSummary(league, eventId);
+const summary = (await fetchEspnSummary(league, eventId)).body;
 const fair = fairPriceFromEspnSummary(summary);
 assert(fair, `no bookmaker odds for ${eventId}`);
 console.log(`fair price (${fair.source}): ${fair.probs.map((p) => p.toFixed(4)).join(" / ")}, overround ${(fair.overround * 100).toFixed(1)}%`);

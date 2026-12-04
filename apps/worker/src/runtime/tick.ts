@@ -11,6 +11,7 @@ import { loadKey } from "../../../../scripts/keys.ts";
 import { watchdog, withdrawThenReveal, writeWatchdog, type WatchdogHit } from "../crank/reveal.ts";
 import { DESK_GATES } from "../council/gates.config.ts";
 import { sweep } from "../jobs/sweep.ts";
+import { publishJob } from "../jobs/publish.ts";
 import { alert } from "./alerts.ts";
 import { nextDeadlines, readHeartbeat, STALE_MS, writeHeartbeat } from "./heartbeat.ts";
 import { RUN_DIR, type Lease } from "./lease.ts";
@@ -99,7 +100,17 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return `claimed ${r.claimed} mUSDC, swept ${r.swept} mUSDC, treasury ${r.treasury} mUSDC`;
   });
 
-  // 5) Heartbeat with the next 3 deadlines.
+  // 5) Publish windows: launch the council run (separate process, "markets" lease) once per window.
+  await job("publish-window", async () => {
+    const r = publishJob({ beforeLaunch: () => lease.assertHeld() });
+    if (r.includes("CRITICAL")) {
+      log("CRITICAL", r);
+      await alert("publish-window", r);
+    }
+    return r;
+  });
+
+  // 6) Heartbeat with the next 3 deadlines.
   await job("heartbeat", async () => {
     const next = await nextDeadlines(connection, mint);
     writeHeartbeat({ last_tick_at: new Date().toISOString(), tick: opts.tick, holder: lease.holder, jobs, next_deadlines: next });
