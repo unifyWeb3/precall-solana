@@ -78,7 +78,15 @@ Before any model call, a code-only funnel checks every fixture in the window: ti
 
 ## Council model
 
-Council rebuilt for Solana during Dec 1–8. Five roles (tactical, stats, squad, context, skeptic), one model for all five, no fallback model. Provider: NVIDIA's hosted API (OpenAI-compatible, `https://integrate.api.nvidia.com/v1`), behind one interface (`apps/worker/src/council/llm.ts`). Every reply is validated with Zod; a malformed reply is retried once and a second failure counts as no vote. Roles run one after another, and each role's output is cached so a rerun never pays twice. Model ID: **pending screening** (also recorded in every stored council run).
+Council rebuilt for Solana during Dec 1–8. Five roles (tactical, stats, squad, context, skeptic), one model for all five, no fallback model. Provider: NVIDIA's hosted API (OpenAI-compatible, `https://integrate.api.nvidia.com/v1`), behind one interface (`apps/worker/src/council/llm.ts`). Every reply is validated with Zod; a malformed reply is retried once and a second failure counts as no vote. Roles run one after another, and each role's output is cached so a rerun never pays twice. Model ID: **`nvidia/nemotron-3-ultra-550b-a55b`** (JSON-schema structured output), recorded in every stored council run.
+
+Chosen on 2026-12-04 by running the full five-role council with each candidate on the same 3 fixtures (Chelsea v Liverpool, Leverkusen v Gladbach, Athletic v Real Madrid), ranked by: valid vote JSON on the first try, then reasoning quality, then latency.
+
+| Model | Valid on first try | Median s/call | Notes |
+|---|---|---|---|
+| nvidia/nemotron-3-ultra-550b-a55b | 15/15 | 37 | citations all valid; 2 abstain votes |
+| moonshotai/kimi-k3.1-pro | 13/15 (the 2 misses were a dropped connection and an NVIDIA 503, not bad JSON) | 151 | slightly more market-aware reasoning; 7 abstain votes; one skeptic call took 722 s |
+| mistralai/mistral-large-4-1t-a52b | 1/5 (screening stopped) | 216 (only completed call) | 4 of 5 calls hit the 300 s timeout |
 
 ## Council gates (desk Sharp)
 
