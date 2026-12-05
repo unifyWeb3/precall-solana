@@ -76,4 +76,10 @@ pub enum PrecallError {
     NotBackupAuthority,
     #[msg("The backup can be closed only after its call is settled or closed.")]
     BackupCallNotSettled,
+    #[msg("The call record must be written before the call locks.")]
+    RecordTooLate,
+    #[msg("Market line prices must each be 1..=9999 bps and sum to 9000..=11000.")]
+    BadLine,
+    #[msg("The call record can be finalized only once the call is settled.")]
+    RecordCallNotSettled,
 }

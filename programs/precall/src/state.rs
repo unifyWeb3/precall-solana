@@ -199,3 +199,37 @@ pub struct RevealBackup {
 impl RevealBackup {
     pub const SPACE: usize = 8 + 32 + 32 + BACKUP_NONCE_LEN + BACKUP_CIPHERTEXT_LEN + 1;
 }
+
+pub const RECORD_SEED: &[u8] = b"record";
+/// No outcome / not revealed, in CallRecord fields.
+pub const RECORD_NONE: u8 = 255;
+
+/// Permanent public record of a call (never closed). Written by the desk while the call is still
+/// open (the pm-AMM line at publish: three leg prices, market-reported by the desk and checkable
+/// against pm-AMM history), then completed by anyone once the call is settled, so the desk's
+/// record against the market line survives close_call. Holds no pick before the reveal.
+#[account]
+#[derive(InitSpace)]
+pub struct CallRecord {
+    pub call: Pubkey,
+    pub desk: Pubkey,
+    pub market_group: Pubkey,
+    pub kickoff_ts: i64,
+    pub published_ts: i64,
+    /// pm-AMM prices of the home / draw / away legs when the call was published (bps).
+    pub line_bps: [u16; 3],
+    pub confidence_bps: u16,
+    pub bond: u64,
+    pub unlock_price: u64,
+    /// UTF-8 "Home v Away", zero padded.
+    pub label: [u8; 64],
+    /// ESPN event id, ASCII, zero padded.
+    pub event_id: [u8; 16],
+    pub finalized: bool,
+    pub revealed_outcome: u8,
+    pub resolved_outcome: u8,
+    /// CallResult as u8: 0 None, 1 Win, 2 Loss, 3 NoReveal, 4 Void.
+    pub result: u8,
+    pub unlock_count: u32,
+    pub bump: u8,
+}

@@ -15,7 +15,7 @@ import { PublicKey, type Connection, type Keypair } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
-import { backupPda, configPda, deskPda, unlockPda, vaultPda, viewPda } from "../../../../packages/sdk/src/pda.ts";
+import { backupPda, configPda, deskPda, recordPda, unlockPda, vaultPda, viewPda } from "../../../../packages/sdk/src/pda.ts";
 import { PM_AMM_PROGRAM_ID } from "../../../../packages/sdk/src/pmAmm.ts";
 import { pmClient, readLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
 import { loadKey } from "../../../../scripts/keys.ts";
@@ -285,6 +285,14 @@ export async function settleCalls(ctx: CrankCtx, groups: RegGroup[]): Promise<st
           return `settled ${resultOf(after)}`;
         }
         const res = resultOf(a);
+        // The permanent CallRecord gets the outcome before anything can close the Call.
+        const rec = await p.account.callRecord.fetchNullable(recordPda(call));
+        if (rec && !rec.finalized) {
+          ctx.beforeSend();
+          const sig = await p.methods.finalizeRecord().accountsPartial({ call, record: recordPda(call) }).rpc();
+          ctx.tx(`finalize_record ${tag} (${res})`, sig);
+          return "record finalized";
+        }
         const deskAcc = await p.account.desk.fetch(desk);
         const authority = deskAcc.authority as PublicKey;
         if ((res === "win" || res === "void") && !a.deskClaimed) {

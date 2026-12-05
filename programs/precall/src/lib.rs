@@ -89,6 +89,16 @@ pub mod precall {
         instructions::backup::init_view(ctx, nonce)
     }
 
+    /// Permanent public record of a call: the pm-AMM line at publish (before lock).
+    pub fn init_record(ctx: Context<InitRecord>, args: RecordArgs) -> Result<()> {
+        instructions::record::init_record(ctx, args)
+    }
+
+    /// Copies the settled outcome into the record; permissionless; before close_call.
+    pub fn finalize_record(ctx: Context<FinalizeRecord>) -> Result<()> {
+        instructions::record::finalize_record(ctx)
+    }
+
     pub fn close_backup(ctx: Context<CloseBackup>) -> Result<()> {
         instructions::backup::close_backup(ctx)
     }

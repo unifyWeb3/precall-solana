@@ -28,3 +28,7 @@ export function backupPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
 export function viewPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
   return PublicKey.findProgramAddressSync([enc("view"), call.toBytes()], programId)[0];
 }
+/** Permanent public record of a call (pm-AMM line at publish; outcome after settle). */
+export function recordPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("record"), call.toBytes()], programId)[0];
+}

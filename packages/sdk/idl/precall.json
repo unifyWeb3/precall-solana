@@ -299,6 +299,54 @@
       "args": []
     },
     {
+      "name": "finalize_record",
+      "docs": [
+        "Copies the settled outcome into the record; permissionless; before close_call."
+      ],
+      "discriminator": [
+        34,
+        16,
+        8,
+        240,
+        85,
+        3,
+        229,
+        140
+      ],
+      "accounts": [
+        {
+          "name": "call",
+          "relations": [
+            "record"
+          ]
+        },
+        {
+          "name": "record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  111,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "init_backup",
       "discriminator": [
         123,
@@ -568,6 +616,95 @@
               "u8",
               32
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "init_record",
+      "docs": [
+        "Permanent public record of a call: the pm-AMM line at publish (before lock)."
+      ],
+      "discriminator": [
+        222,
+        131,
+        107,
+        128,
+        18,
+        146,
+        125,
+        43
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "desk"
+          ]
+        },
+        {
+          "name": "desk",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          },
+          "relations": [
+            "call"
+          ]
+        },
+        {
+          "name": "call"
+        },
+        {
+          "name": "record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  111,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "RecordArgs"
+            }
           }
         }
       ]
@@ -1452,6 +1589,19 @@
       ]
     },
     {
+      "name": "CallRecord",
+      "discriminator": [
+        148,
+        38,
+        165,
+        144,
+        4,
+        159,
+        90,
+        121
+      ]
+    },
+    {
       "name": "Config",
       "discriminator": [
         155,
@@ -1769,6 +1919,21 @@
       "code": 6036,
       "name": "BackupCallNotSettled",
       "msg": "The backup can be closed only after its call is settled or closed."
+    },
+    {
+      "code": 6037,
+      "name": "RecordTooLate",
+      "msg": "The call record must be written before the call locks."
+    },
+    {
+      "code": 6038,
+      "name": "BadLine",
+      "msg": "Market line prices must each be 1..=9999 bps and sum to 9000..=11000."
+    },
+    {
+      "code": 6039,
+      "name": "RecordCallNotSettled",
+      "msg": "The call record can be finalized only once the call is settled."
     }
   ],
   "types": [
@@ -1932,6 +2097,115 @@
           {
             "name": "lock_ts",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CallRecord",
+      "docs": [
+        "Permanent public record of a call (never closed). Written by the desk while the call is still",
+        "open (the pm-AMM line at publish: three leg prices, market-reported by the desk and checkable",
+        "against pm-AMM history), then completed by anyone once the call is settled, so the desk's",
+        "record against the market line survives close_call. Holds no pick before the reveal."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "call",
+            "type": "pubkey"
+          },
+          {
+            "name": "desk",
+            "type": "pubkey"
+          },
+          {
+            "name": "market_group",
+            "type": "pubkey"
+          },
+          {
+            "name": "kickoff_ts",
+            "type": "i64"
+          },
+          {
+            "name": "published_ts",
+            "type": "i64"
+          },
+          {
+            "name": "line_bps",
+            "docs": [
+              "pm-AMM prices of the home / draw / away legs when the call was published (bps)."
+            ],
+            "type": {
+              "array": [
+                "u16",
+                3
+              ]
+            }
+          },
+          {
+            "name": "confidence_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "unlock_price",
+            "type": "u64"
+          },
+          {
+            "name": "label",
+            "docs": [
+              "UTF-8 \"Home v Away\", zero padded."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "event_id",
+            "docs": [
+              "ESPN event id, ASCII, zero padded."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "finalized",
+            "type": "bool"
+          },
+          {
+            "name": "revealed_outcome",
+            "type": "u8"
+          },
+          {
+            "name": "resolved_outcome",
+            "type": "u8"
+          },
+          {
+            "name": "result",
+            "docs": [
+              "CallResult as u8: 0 None, 1 Win, 2 Loss, 3 NoReveal, 4 Void."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "unlock_count",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -2273,6 +2547,41 @@
           {
             "name": "confidence_bps",
             "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RecordArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "line_bps",
+            "type": {
+              "array": [
+                "u16",
+                3
+              ]
+            }
+          },
+          {
+            "name": "label",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "event_id",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
           }
         ]
       }

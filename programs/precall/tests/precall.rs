@@ -1137,3 +1137,77 @@ fn reveal_backup_only_for_own_call_and_closable_if_never_published() {
     w.h.send(close_backup_ix(&d.pubkey(), &call2), &[&d]).unwrap();
     assert!(w.h.svm.get_account(&backup_pda(&call2)).map(|a| a.lamports == 0).unwrap_or(true));
 }
+
+fn record_pda(call: &Pubkey) -> Pubkey {
+    pda(&[RECORD_SEED, call.as_ref()])
+}
+
+fn init_record_ix(authority: &Pubkey, call: &Pubkey, line_bps: [u16; 3]) -> Instruction {
+    let desk = pda(&[DESK_SEED, authority.as_ref()]);
+    let mut label = [0u8; 64];
+    label[..11].copy_from_slice(b"Home v Away");
+    let mut event_id = [0u8; 16];
+    event_id[..9].copy_from_slice(b"401884718");
+    Instruction::new_with_bytes(
+        pid(),
+        &precall::instruction::InitRecord { args: precall::instructions::RecordArgs { line_bps, label, event_id } }.data(),
+        precall::accounts::InitRecord { authority: *authority, desk, call: *call, record: record_pda(call), system_program: system_program::ID }.to_account_metas(None),
+    )
+}
+
+fn finalize_record_ix(call: &Pubkey) -> Instruction {
+    Instruction::new_with_bytes(
+        pid(),
+        &precall::instruction::FinalizeRecord {}.data(),
+        precall::accounts::FinalizeRecord { call: *call, record: record_pda(call) }.to_account_metas(None),
+    )
+}
+
+fn read_record(w: &World) -> CallRecord {
+    let acc = w.h.svm.get_account(&record_pda(&w.call)).unwrap();
+    CallRecord::try_deserialize(&mut &acc.data[..]).unwrap()
+}
+
+#[test]
+fn call_record_line_at_publish_then_finalized_after_settle() {
+    let mut w = world();
+    let desk = w.h.desk_kp.insecure_clone();
+    let call = w.call;
+    // Bad lines are refused.
+    expect_err(w.h.send(init_record_ix(&desk.pubkey(), &call, [0, 5000, 5000]), &[&desk]), PrecallError::BadLine);
+    expect_err(w.h.send(init_record_ix(&desk.pubkey(), &call, [6000, 3000, 3000]), &[&desk]), PrecallError::BadLine);
+    // Another desk cannot write this call's record.
+    let other = Keypair::new();
+    w.h.svm.airdrop(&other.pubkey(), 1_000_000_000).unwrap();
+    let cfg = w.h.config;
+    w.h.send(H::init_desk_ix(&other.pubkey(), &cfg), &[&other]).unwrap();
+    assert!(w.h.send(init_record_ix(&other.pubkey(), &call, [5000, 2500, 2500]), &[&other]).is_err());
+    // The desk writes it while the call is open.
+    w.h.send(init_record_ix(&desk.pubkey(), &call, [5120, 2610, 2270]), &[&desk]).unwrap();
+    let r = read_record(&w);
+    assert_eq!(r.line_bps, [5120, 2610, 2270]);
+    assert_eq!(r.kickoff_ts, KICKOFF);
+    assert!(!r.finalized);
+    assert_eq!(r.revealed_outcome, RECORD_NONE);
+    // Not finalizable before settle.
+    expect_err(crank(&mut w, finalize_record_ix(&call)), PrecallError::RecordCallNotSettled);
+    let pick = w.pick;
+    w.h.set_time(KICKOFF + 60);
+    reveal(&mut w, pick).unwrap();
+    resolve_and_settle(&mut w, pick, KICKOFF + 3 * 3600);
+    crank(&mut w, finalize_record_ix(&call)).unwrap();
+    let r = read_record(&w);
+    assert!(r.finalized);
+    assert_eq!(r.revealed_outcome, pick);
+    assert_eq!(r.resolved_outcome, pick);
+    assert_eq!(r.result, 1); // Win
+}
+
+#[test]
+fn call_record_refused_after_lock() {
+    let mut w = world();
+    let desk = w.h.desk_kp.insecure_clone();
+    let call = w.call;
+    w.h.set_time(KICKOFF);
+    expect_err(w.h.send(init_record_ix(&desk.pubkey(), &call, [5000, 2500, 2500]), &[&desk]), PrecallError::RecordTooLate);
+}

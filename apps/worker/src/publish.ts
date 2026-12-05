@@ -8,6 +8,7 @@ import { ComputeBudgetProgram, Keypair, PublicKey, type Connection } from "@sola
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import idl from "../../../packages/sdk/idl/precall.json" with { type: "json" };
 import { callPda, computeCommitment, configPda, deskPda, newSalt, reasoningHash, vaultPda, type Outcome } from "../../../packages/sdk/src/index.ts";
+import { recordPda } from "../../../packages/sdk/src/pda.ts";
 import { launchFairGroup, readLegPrices } from "../../../packages/sdk/src/pmAmmOps.ts";
 import { buildPacket, type EvidencePacket } from "./council/evidence.ts";
 import { runCouncil, type CouncilRun } from "./council/council.ts";
@@ -39,6 +40,9 @@ export interface DeskDecision {
   call?: string;
   signature?: string;
   skipped?: string;
+  /** init_record tx (public CallRecord with the pm-AMM line at publish). */
+  recordSignature?: string;
+  recordError?: string;
 }
 export interface PublishReport {
   fixture: Fixture;
@@ -181,6 +185,19 @@ export async function publishFixture(opts: {
     d.call = call.toBase58();
     d.signature = sig;
     opts.log(`publish_call desk ${DESK_GATES[w.desk].name} on ${fixture.home} v ${fixture.away} (commitment only)`, sig);
+    // Permanent public record: the pm-AMM line (all three legs) the gates just checked. No pick.
+    try {
+      const fixed = (str: string, n: number) => Array.from(Buffer.concat([Buffer.from(str, "utf8").subarray(0, n), Buffer.alloc(n)]).subarray(0, n));
+      const lineBps = m.prices.map((x) => Math.max(1, Math.min(9999, Math.round(x * 10_000))));
+      const rs = await program(kp)
+        .methods.initRecord({ lineBps, label: fixed(`${fixture.home} v ${fixture.away}`, 64), eventId: fixed(fixture.eventId, 16) })
+        .accountsPartial({ authority: kp.publicKey, desk, call, record: recordPda(call) })
+        .rpc();
+      opts.log(`init_record desk ${DESK_GATES[w.desk].name} on ${fixture.home} v ${fixture.away} (line at publish ${lineBps.join("/")} bps)`, rs);
+      d.recordSignature = rs;
+    } catch (e) {
+      d.recordError = (e as Error).message.slice(0, 160); // the call stands; a missing record shows in the evidence file
+    }
   }
   return report;
 }

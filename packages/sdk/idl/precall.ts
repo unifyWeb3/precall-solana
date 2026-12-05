@@ -305,6 +305,54 @@ export type Precall = {
       "args": []
     },
     {
+      "name": "finalizeRecord",
+      "docs": [
+        "Copies the settled outcome into the record; permissionless; before close_call."
+      ],
+      "discriminator": [
+        34,
+        16,
+        8,
+        240,
+        85,
+        3,
+        229,
+        140
+      ],
+      "accounts": [
+        {
+          "name": "call",
+          "relations": [
+            "record"
+          ]
+        },
+        {
+          "name": "record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  111,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "initBackup",
       "discriminator": [
         123,
@@ -574,6 +622,95 @@ export type Precall = {
               "u8",
               32
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "initRecord",
+      "docs": [
+        "Permanent public record of a call: the pm-AMM line at publish (before lock)."
+      ],
+      "discriminator": [
+        222,
+        131,
+        107,
+        128,
+        18,
+        146,
+        125,
+        43
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "desk"
+          ]
+        },
+        {
+          "name": "desk",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          },
+          "relations": [
+            "call"
+          ]
+        },
+        {
+          "name": "call"
+        },
+        {
+          "name": "record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  111,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "recordArgs"
+            }
           }
         }
       ]
@@ -1458,6 +1595,19 @@ export type Precall = {
       ]
     },
     {
+      "name": "callRecord",
+      "discriminator": [
+        148,
+        38,
+        165,
+        144,
+        4,
+        159,
+        90,
+        121
+      ]
+    },
+    {
       "name": "config",
       "discriminator": [
         155,
@@ -1775,6 +1925,21 @@ export type Precall = {
       "code": 6036,
       "name": "backupCallNotSettled",
       "msg": "The backup can be closed only after its call is settled or closed."
+    },
+    {
+      "code": 6037,
+      "name": "recordTooLate",
+      "msg": "The call record must be written before the call locks."
+    },
+    {
+      "code": 6038,
+      "name": "badLine",
+      "msg": "Market line prices must each be 1..=9999 bps and sum to 9000..=11000."
+    },
+    {
+      "code": 6039,
+      "name": "recordCallNotSettled",
+      "msg": "The call record can be finalized only once the call is settled."
     }
   ],
   "types": [
@@ -1938,6 +2103,115 @@ export type Precall = {
           {
             "name": "lockTs",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "callRecord",
+      "docs": [
+        "Permanent public record of a call (never closed). Written by the desk while the call is still",
+        "open (the pm-AMM line at publish: three leg prices, market-reported by the desk and checkable",
+        "against pm-AMM history), then completed by anyone once the call is settled, so the desk's",
+        "record against the market line survives close_call. Holds no pick before the reveal."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "call",
+            "type": "pubkey"
+          },
+          {
+            "name": "desk",
+            "type": "pubkey"
+          },
+          {
+            "name": "marketGroup",
+            "type": "pubkey"
+          },
+          {
+            "name": "kickoffTs",
+            "type": "i64"
+          },
+          {
+            "name": "publishedTs",
+            "type": "i64"
+          },
+          {
+            "name": "lineBps",
+            "docs": [
+              "pm-AMM prices of the home / draw / away legs when the call was published (bps)."
+            ],
+            "type": {
+              "array": [
+                "u16",
+                3
+              ]
+            }
+          },
+          {
+            "name": "confidenceBps",
+            "type": "u16"
+          },
+          {
+            "name": "bond",
+            "type": "u64"
+          },
+          {
+            "name": "unlockPrice",
+            "type": "u64"
+          },
+          {
+            "name": "label",
+            "docs": [
+              "UTF-8 \"Home v Away\", zero padded."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "eventId",
+            "docs": [
+              "ESPN event id, ASCII, zero padded."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "finalized",
+            "type": "bool"
+          },
+          {
+            "name": "revealedOutcome",
+            "type": "u8"
+          },
+          {
+            "name": "resolvedOutcome",
+            "type": "u8"
+          },
+          {
+            "name": "result",
+            "docs": [
+              "CallResult as u8: 0 None, 1 Win, 2 Loss, 3 NoReveal, 4 Void."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "unlockCount",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -2279,6 +2553,41 @@ export type Precall = {
           {
             "name": "confidenceBps",
             "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "recordArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "lineBps",
+            "type": {
+              "array": [
+                "u16",
+                3
+              ]
+            }
+          },
+          {
+            "name": "label",
+            "type": {
+              "array": [
+                "u8",
+                64
+              ]
+            }
+          },
+          {
+            "name": "eventId",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
           }
         ]
       }
