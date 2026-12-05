@@ -10,7 +10,7 @@ import path from "node:path";
 import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
 import { PublicKey, type Connection, type Keypair } from "@solana/web3.js";
 import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
-import { backupPda, callPda, deskPda, PRECALL_PROGRAM_ID } from "../../../../packages/sdk/src/pda.ts";
+import { backupPda, callPda, deskPda, PRECALL_PROGRAM_ID, viewPda } from "../../../../packages/sdk/src/pda.ts";
 import { CIPHERTEXT_LEN, NONCE_LEN, open, samePayload, seal, type RevealPayload, type Sealed } from "./secrets.ts";
 
 // RevealBackup layout (zero-copy): disc 8 | call 32 | authority 32 | nonce 24 | ciphertext 8208 | bump 1
@@ -38,18 +38,19 @@ export function parseBackup(address: PublicKey, data: Buffer): OnChainBackup {
   };
 }
 
-export async function readOnChain(connection: Connection, call: PublicKey): Promise<OnChainBackup | null> {
-  const a = backupPda(call);
+export async function readOnChain(connection: Connection, call: PublicKey, which: "backup" | "view" = "backup"): Promise<OnChainBackup | null> {
+  const a = which === "view" ? viewPda(call) : backupPda(call);
   const info = await connection.getAccountInfo(a, "confirmed");
   return info ? parseBackup(a, info.data) : null;
 }
 
-/** Every RevealBackup account in the program (optionally for one desk authority). */
+/** Every backup account in the program (optionally for one desk authority); web view copies excluded. */
 export async function listOnChain(connection: Connection, authority?: PublicKey): Promise<OnChainBackup[]> {
   const filters: ({ dataSize: number } | { memcmp: { offset: number; bytes: string } })[] = [{ dataSize: BACKUP_ACCOUNT_LEN }];
   if (authority) filters.push({ memcmp: { offset: 40, bytes: authority.toBase58() } });
   const accs = await connection.getProgramAccounts(PRECALL_PROGRAM_ID, { commitment: "confirmed", filters });
-  return accs.map((a) => parseBackup(a.pubkey, a.account.data as Buffer));
+  // Same layout as the web view copies: keep only the ["backup", call] accounts.
+  return accs.map((a) => parseBackup(a.pubkey, a.account.data as Buffer)).filter((b) => b.address.equals(backupPda(b.call)));
 }
 
 // ---- JSON copy ----
@@ -131,6 +132,42 @@ export async function backupRevealSecret(opts: { connection: Connection; desk: K
   if (!Buffer.from(back.nonce).equals(Buffer.from(sealed.nonce)) || !Buffer.from(back.ciphertext).equals(Buffer.from(sealed.ciphertext))) throw new Error(`backup ${account.toBase58()} read-back bytes differ`);
   if (!samePayload(await open(back), payload)) throw new Error(`backup ${account.toBase58()} decrypts to a different payload`);
   return { account, signatures: sigs, jsonFile: writeJsonCopy(back, sigs) };
+}
+
+/**
+ * Web view copy: the same payload sealed under WEB_VIEW_KEY (fresh nonce) into the call's
+ * ["view", call] account, read back and decrypted before publish. Idempotent like the backup.
+ * The web server decrypts it only for a wallet that proves ownership and holds an Unlock.
+ */
+export async function writeViewCopy(opts: { connection: Connection; desk: Keypair; group: PublicKey; payload: RevealPayload; log?: (what: string, sig: string) => void }): Promise<{ account: PublicKey; signatures: string[] }> {
+  const { connection, desk: kp, group, payload } = opts;
+  const desk = deskPda(kp.publicKey);
+  const call = callPda(desk, group);
+  if (call.toBase58() !== payload.call) throw new Error(`payload call ${payload.call} != derived ${call.toBase58()}`);
+  const account = viewPda(call);
+  const existing = await readOnChain(connection, call, "view");
+  if (existing) {
+    const prev = await open(existing, "WEB_VIEW_KEY").catch(() => null);
+    if (prev && samePayload(prev, payload)) return { account, signatures: [] };
+    // A partial write (crash mid-way) is completed below with a fresh seal only if nothing decrypts:
+    // the account's nonce is fixed at init, so rewrite with that nonce is NOT allowed (nonce reuse).
+    throw new Error(`view copy ${account.toBase58()} exists but does not decrypt to this payload; close it after settle and do not reuse its nonce`);
+  }
+  const p = program(connection, kp);
+  const sealed = await seal(payload, "WEB_VIEW_KEY");
+  const sigs: string[] = [];
+  const s0 = await p.methods.initView(Array.from(sealed.nonce)).accountsPartial({ authority: kp.publicKey, desk, marketGroup: group, call, view: account }).rpc();
+  sigs.push(s0);
+  opts.log?.(`init_view ${account.toBase58()} (web view copy, call ${payload.call})`, s0);
+  const writes: Promise<string>[] = [];
+  for (let off = 0; off < sealed.ciphertext.length; off += CHUNK) writes.push(p.methods.writeBackup(off, Buffer.from(sealed.ciphertext.subarray(off, off + CHUNK))).accountsPartial({ authority: kp.publicKey, backup: account }).rpc());
+  const ws = await Promise.all(writes);
+  sigs.push(...ws);
+  opts.log?.(`write_backup x${ws.length} into web view copy for call ${payload.call}`, ws[ws.length - 1]!);
+  const back = await readOnChain(connection, call, "view");
+  if (!back || !Buffer.from(back.ciphertext).equals(Buffer.from(sealed.ciphertext))) throw new Error(`view copy ${account.toBase58()} read-back bytes differ`);
+  if (!samePayload(await open(back, "WEB_VIEW_KEY"), payload)) throw new Error(`view copy ${account.toBase58()} decrypts to a different payload`);
+  return { account, signatures: sigs };
 }
 
 /** Return the rent of a settled/closed call's backup to the desk. */

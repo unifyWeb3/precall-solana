@@ -6,7 +6,8 @@ import path from "node:path";
 import { watchdogHits, writeWatchdog } from "../src/crank/reveal.ts";
 import { open, pad, PLAINTEXT_LEN, seal, type RevealPayload } from "../src/reveal/secrets.ts";
 
-process.env.REVEAL_BACKUP_KEY ??= Buffer.alloc(32, 7).toString("base64"); // test-only key
+process.env.REVEAL_BACKUP_KEY = Buffer.alloc(32, 7).toString("base64"); // test-only key
+process.env.WEB_VIEW_KEY = Buffer.alloc(32, 9).toString("base64"); // test-only key
 const payload = (reasoning: unknown, outcome = 0): RevealPayload => ({ v: 1, call: "C".repeat(43), desk: "sharp", deskAuthority: "A".repeat(43), group: "G".repeat(43), outcome, salt: "ab".repeat(32), reasoning, reasoningSha256: "cd".repeat(32), lockTs: 1, revealDeadline: 2 });
 
 test("watchdog flags unrevealed calls within 2 h of the deadline (and past it), nothing else", () => {
@@ -49,4 +50,14 @@ test("sealed payloads: fixed length whatever the reasoning, fresh nonce, round t
   bad.ciphertext[100] = bad.ciphertext[100]! ^ 1;
   await assert.rejects(open(bad));
   assert.throws(() => pad(payload({ blob: Buffer.from(Array.from({ length: 20000 }, () => Math.random() * 256)).toString("base64") })), /Refusing to publish/);
+});
+
+test("view copy: sealed under WEB_VIEW_KEY only; the backup key cannot open it and vice versa", async () => {
+  const p = { v: 1, call: "C", desk: "d", deskAuthority: "a", group: "g", outcome: 2, salt: "00".repeat(32), reasoning: { x: 1 }, reasoningSha256: "11".repeat(32), lockTs: 1, revealDeadline: 2 } as RevealPayload;
+  const v = await seal(p, "WEB_VIEW_KEY");
+  const b = await seal(p);
+  assert.notDeepEqual(Buffer.from(v.nonce), Buffer.from(b.nonce));
+  assert.equal((await open(v, "WEB_VIEW_KEY")).outcome, 2);
+  await assert.rejects(open(v)); // backup key
+  await assert.rejects(open(b, "WEB_VIEW_KEY"));
 });

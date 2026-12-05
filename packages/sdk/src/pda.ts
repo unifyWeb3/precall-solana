@@ -24,3 +24,7 @@ export function unlockPda(call: PublicKey, beneficiary: PublicKey, programId = P
 export function backupPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
   return PublicKey.findProgramAddressSync([enc("backup"), call.toBytes()], programId)[0];
 }
+/** Web view copy of the reveal secret (same RevealBackup layout, sealed under WEB_VIEW_KEY). */
+export function viewPda(call: PublicKey, programId = PRECALL_PROGRAM_ID) {
+  return PublicKey.findProgramAddressSync([enc("view"), call.toBytes()], programId)[0];
+}

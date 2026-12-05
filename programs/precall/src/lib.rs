@@ -84,6 +84,11 @@ pub mod precall {
         instructions::backup::write_backup(ctx, offset, data)
     }
 
+    /// The web view copy (["view", call]); written with write_backup, closed with close_backup.
+    pub fn init_view(ctx: Context<InitView>, nonce: [u8; 24]) -> Result<()> {
+        instructions::backup::init_view(ctx, nonce)
+    }
+
     pub fn close_backup(ctx: Context<CloseBackup>) -> Result<()> {
         instructions::backup::close_backup(ctx)
     }

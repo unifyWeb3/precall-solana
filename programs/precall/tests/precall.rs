@@ -984,6 +984,28 @@ fn init_backup_ix(authority: &Pubkey, group: &Pubkey, nonce: [u8; 24]) -> Instru
     )
 }
 
+fn view_pda(call: &Pubkey) -> Pubkey {
+    pda(&[VIEW_SEED, call.as_ref()])
+}
+
+fn init_view_ix(authority: &Pubkey, group: &Pubkey, nonce: [u8; 24]) -> Instruction {
+    let desk = pda(&[DESK_SEED, authority.as_ref()]);
+    let call = pda(&[CALL_SEED, desk.as_ref(), group.as_ref()]);
+    Instruction::new_with_bytes(
+        pid(),
+        &precall::instruction::InitView { nonce }.data(),
+        precall::accounts::InitView {
+            authority: *authority,
+            desk,
+            market_group: *group,
+            call,
+            view: view_pda(&call),
+            system_program: system_program::ID,
+        }
+        .to_account_metas(None),
+    )
+}
+
 fn write_backup_ix(authority: &Pubkey, backup: &Pubkey, offset: u32, data: Vec<u8>) -> Instruction {
     Instruction::new_with_bytes(
         pid(),
@@ -1045,6 +1067,50 @@ fn reveal_backup_write_read_and_close_after_settle() {
     w.h.send(close_backup_ix(&desk.pubkey(), &call), &[&desk]).unwrap();
     assert!(w.h.svm.get_account(&bk).map(|a| a.lamports == 0).unwrap_or(true));
     assert_eq!(w.h.svm.get_balance(&desk.pubkey()).unwrap(), before + rent - 5_000);
+}
+
+#[test]
+fn view_copy_separate_account_same_rules_closed_after_settle() {
+    let mut w = world();
+    let desk = w.h.desk_kp.insecure_clone();
+    w.h.send(init_backup_ix(&desk.pubkey(), &w.group, [9u8; 24]), &[&desk]).unwrap();
+    w.h.send(init_view_ix(&desk.pubkey(), &w.group, [7u8; 24]), &[&desk]).unwrap();
+    let call = w.call;
+    let (bk, vw) = (backup_pda(&call), view_pda(&call));
+    assert_ne!(bk, vw);
+    let ct: Vec<u8> = (0..BACKUP_CIPHERTEXT_LEN).map(|i| (i * 3 % 241) as u8).collect();
+    for (i, chunk) in ct.chunks(900).enumerate() {
+        w.h.send(write_backup_ix(&desk.pubkey(), &vw, (i * 900) as u32, chunk.to_vec()), &[&desk]).unwrap();
+    }
+    let acc = w.h.svm.get_account(&vw).unwrap();
+    assert_eq!(&acc.data[8..40], call.as_ref());
+    assert_eq!(&acc.data[BK_NONCE..BK_CT], &[7u8; 24]);
+    assert_eq!(&acc.data[BK_CT..BK_CT + BACKUP_CIPHERTEXT_LEN], ct.as_slice());
+    // The backup account is untouched by view writes.
+    assert_eq!(&w.h.svm.get_account(&bk).unwrap().data[BK_NONCE..BK_CT], &[9u8; 24]);
+
+    // Another desk cannot create the view account for this call.
+    let intruder = Keypair::new();
+    w.h.svm.airdrop(&intruder.pubkey(), 1_000_000_000).unwrap();
+    let cfg = w.h.config;
+    w.h.send(H::init_desk_ix(&intruder.pubkey(), &cfg), &[&intruder]).unwrap();
+    let mut ix = init_view_ix(&intruder.pubkey(), &w.group, [1u8; 24]);
+    ix.accounts[3].pubkey = call;
+    ix.accounts[4].pubkey = vw;
+    assert!(w.h.send(ix, &[&intruder]).is_err());
+
+    // Closable (rent back) only after settle, like the backup.
+    let mut close_view = close_backup_ix(&desk.pubkey(), &call);
+    close_view.accounts[1].pubkey = vw;
+    expect_err(w.h.send(close_view.clone(), &[&desk]), PrecallError::BackupCallNotSettled);
+    let pick = w.pick;
+    w.h.set_time(KICKOFF + 60);
+    reveal(&mut w, pick).unwrap();
+    resolve_and_settle(&mut w, pick, KICKOFF + 3 * 3600);
+    w.h.send(close_view, &[&desk]).unwrap();
+    w.h.send(close_backup_ix(&desk.pubkey(), &call), &[&desk]).unwrap();
+    assert!(w.h.svm.get_account(&vw).map(|a| a.lamports == 0).unwrap_or(true));
+    assert!(w.h.svm.get_account(&bk).map(|a| a.lamports == 0).unwrap_or(true));
 }
 
 #[test]

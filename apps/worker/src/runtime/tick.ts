@@ -13,6 +13,7 @@ import { DESK_GATES } from "../council/gates.config.ts";
 import { sweep } from "../jobs/sweep.ts";
 import { demoUnlocks, resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
 import { overdueWithdrawals, withdrawGroup } from "../crank/withdraw.ts";
+import { backfillViews, topUpDesks } from "../crank/view.ts";
 import { loadRegistry } from "../results/registry.ts";
 import type { KeyName } from "../../../../scripts/keys.ts";
 import { publishJob } from "../jobs/publish.ts";
@@ -127,6 +128,23 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
   await job("demo-unlock", async () => {
     const r = await demoUnlocks(ctx("demo-user unlock before lock"), groups);
     return r.length ? r.join("; ") : "nothing to unlock";
+  });
+
+  // Desks that sign for real or rehearsal calls (rent payers for backup + web view copies).
+  const deskKeys = [...new Set<KeyName>([...Object.values(DESK_GATES).map((d) => d.key as KeyName), ...groups.flatMap((g) => g.calls.map((c) => c.deskKey))])];
+
+  // 4b) Desk SOL: top up below 1.1 SOL to 1.5 from upgrade-authority (never below 1 SOL itself).
+  await job("desk-sol", async () => {
+    const c = ctx("desk SOL top-up");
+    const r = await topUpDesks({ connection, deskKeys: Object.values(DESK_GATES).map((d) => d.key as KeyName), beforeSend: c.beforeSend, tx: c.tx, critical: c.critical });
+    return r.length ? r.join("; ") : "desks >= 1.1 SOL";
+  });
+
+  // 4c) Web view copy (WEB_VIEW_KEY) for every open call that lacks one (backfill included).
+  await job("view-copy", async () => {
+    const c = ctx("web view copy of the reveal secret");
+    const r = await backfillViews({ connection, deskKeys, beforeSend: c.beforeSend, tx: c.tx });
+    return `${r.backfilled.length} written${r.backfilled.length ? ` (${r.backfilled.map((x) => x.slice(0, 8)).join(", ")})` : ""}${r.skipped.length ? `; skipped ${r.skipped.join(", ")}` : ""}`;
   });
 
   // 5) Reveal (after the withdraw is confirmed on chain): real desks + every call in the run records.

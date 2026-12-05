@@ -36,6 +36,38 @@ pub fn init_backup(ctx: Context<InitBackup>, nonce: [u8; BACKUP_NONCE_LEN]) -> R
     Ok(())
 }
 
+/// Same binding as InitBackup, at ["view", call]: the copy sealed under the web view key.
+#[derive(Accounts)]
+pub struct InitView<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    #[account(seeds = [DESK_SEED, authority.key().as_ref()], bump = desk.bump, has_one = authority)]
+    pub desk: Account<'info, Desk>,
+    /// CHECK: only the address matters; it may not exist yet.
+    pub market_group: UncheckedAccount<'info>,
+    /// CHECK: address checked by seeds; may not exist yet.
+    #[account(seeds = [CALL_SEED, desk.key().as_ref(), market_group.key().as_ref()], bump)]
+    pub call: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = authority,
+        space = RevealBackup::SPACE,
+        seeds = [VIEW_SEED, call.key().as_ref()],
+        bump
+    )]
+    pub view: AccountLoader<'info, RevealBackup>,
+    pub system_program: Program<'info, System>,
+}
+
+pub fn init_view(ctx: Context<InitView>, nonce: [u8; BACKUP_NONCE_LEN]) -> Result<()> {
+    let mut b = ctx.accounts.view.load_init()?;
+    b.call = ctx.accounts.call.key();
+    b.authority = ctx.accounts.authority.key();
+    b.nonce = nonce;
+    b.bump = ctx.bumps.view;
+    Ok(())
+}
+
 #[derive(Accounts)]
 pub struct WriteBackup<'info> {
     pub authority: Signer<'info>,

@@ -42,12 +42,18 @@ export function deleteLocal(call: string): void {
   fs.rmSync(localFile(call), { force: true });
 }
 
-async function key(): Promise<Uint8Array> {
+/**
+ * REVEAL_BACKUP_KEY: the backup copy (never leaves this laptop).
+ * WEB_VIEW_KEY: the web view copy, the only key on Vercel (server-only), used to show the pick
+ * to verified unlockers before kickoff. Separate keys, separate accounts, separate nonces.
+ */
+export type SealKey = "REVEAL_BACKUP_KEY" | "WEB_VIEW_KEY";
+async function key(name: SealKey = "REVEAL_BACKUP_KEY"): Promise<Uint8Array> {
   await sodium.ready;
-  const b64 = process.env.REVEAL_BACKUP_KEY;
-  if (!b64) throw new Error("REVEAL_BACKUP_KEY is not set in precall-solana/.env");
+  const b64 = process.env[name];
+  if (!b64) throw new Error(`${name} is not set in precall-solana/.env`);
   const k = Uint8Array.from(Buffer.from(b64, "base64"));
-  if (k.length !== sodium.crypto_secretbox_KEYBYTES) throw new Error(`REVEAL_BACKUP_KEY must be ${sodium.crypto_secretbox_KEYBYTES} bytes`);
+  if (k.length !== sodium.crypto_secretbox_KEYBYTES) throw new Error(`${name} must be ${sodium.crypto_secretbox_KEYBYTES} bytes`);
   return k;
 }
 
@@ -71,8 +77,8 @@ export interface Sealed {
   ciphertext: Uint8Array; // CIPHERTEXT_LEN bytes
 }
 
-export async function seal(p: RevealPayload): Promise<Sealed> {
-  const k = await key();
+export async function seal(p: RevealPayload, keyName: SealKey = "REVEAL_BACKUP_KEY"): Promise<Sealed> {
+  const k = await key(keyName);
   const nonce = sodium.randombytes_buf(NONCE_LEN); // never reused: a new random nonce for every seal
   const ciphertext = sodium.crypto_secretbox_easy(pad(p), nonce, k);
   if (ciphertext.length !== CIPHERTEXT_LEN) throw new Error("unexpected ciphertext length");
@@ -80,8 +86,8 @@ export async function seal(p: RevealPayload): Promise<Sealed> {
 }
 
 /** Throws if the key is wrong or a byte was changed (Poly1305 MAC). */
-export async function open(s: Sealed): Promise<RevealPayload> {
-  const k = await key();
+export async function open(s: Sealed, keyName: SealKey = "REVEAL_BACKUP_KEY"): Promise<RevealPayload> {
+  const k = await key(keyName);
   return unpad(sodium.crypto_secretbox_open_easy(s.ciphertext, s.nonce, k));
 }
 

@@ -16,7 +16,7 @@ import { evaluateGates, OUTCOMES, type GateResult, type MarketCheck } from "./co
 import type { LlmClient } from "./council/llm.ts";
 import { impactPts, lEffAtKickoff, POST_KICKOFF_H, requiredSeedRaw } from "./sources/liquidity.ts";
 import type { Fixture } from "./funnel.ts";
-import { backupRevealSecret } from "./reveal/backup.ts";
+import { backupRevealSecret, writeViewCopy } from "./reveal/backup.ts";
 import { saveLocal, type RevealPayload } from "./reveal/secrets.ts";
 
 const U = 1_000_000;
@@ -163,6 +163,8 @@ export async function publishFixture(opts: {
     const payload: RevealPayload = { v: 1, call: call.toBase58(), desk: w.desk, deskAuthority: kp.publicKey.toBase58(), group: market.group.toBase58(), outcome: w.outcome, salt: Buffer.from(salt).toString("hex"), reasoning, reasoningSha256: Buffer.from(rsha).toString("hex"), lockTs: kickTs, revealDeadline };
     saveLocal(payload);
     await backupRevealSecret({ connection, desk: kp, group: market.group, payload, log: (what, sig) => opts.log(`desk ${DESK_GATES[w.desk].name}: ${what}`, sig) });
+    // Web view copy (WEB_VIEW_KEY) so verified unlockers can read the pick before kickoff.
+    await writeViewCopy({ connection, desk: kp, group: market.group, payload, log: (what, sig) => opts.log(`desk ${DESK_GATES[w.desk].name}: ${what}`, sig) });
     const sig = await program(kp)
       .methods.publishCall({
         commitment: Array.from(commitment),

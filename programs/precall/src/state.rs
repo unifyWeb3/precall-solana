@@ -173,6 +173,9 @@ pub struct Claimed {
 }
 
 pub const BACKUP_SEED: &[u8] = b"backup";
+/// Second sealed copy of the reveal secret under the web view key (served to unlockers before
+/// kickoff). Same RevealBackup layout; write_backup / close_backup work on it unchanged.
+pub const VIEW_SEED: &[u8] = b"view";
 /// Every reveal payload is padded to this many plaintext bytes before encryption, so the
 /// ciphertext length says nothing about the outcome or the length of the reasoning.
 pub const BACKUP_PLAINTEXT_LEN: usize = 8192;

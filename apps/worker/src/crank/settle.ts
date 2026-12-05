@@ -15,7 +15,7 @@ import { PublicKey, type Connection, type Keypair } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
-import { backupPda, configPda, deskPda, unlockPda, vaultPda } from "../../../../packages/sdk/src/pda.ts";
+import { backupPda, configPda, deskPda, unlockPda, vaultPda, viewPda } from "../../../../packages/sdk/src/pda.ts";
 import { PM_AMM_PROGRAM_ID } from "../../../../packages/sdk/src/pmAmm.ts";
 import { pmClient, readLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
 import { loadKey } from "../../../../scripts/keys.ts";
@@ -252,15 +252,17 @@ export async function settleCalls(ctx: CrankCtx, groups: RegGroup[]): Promise<st
       const r = await step(state, `settle:${c.call}`, ctx.now, async () => {
         const a = await p.account.call.fetchNullable(call);
         if (!a) {
-          // Call closed: return the backup rent if the account is still there.
-          if (await ctx.connection.getAccountInfo(backupPda(call))) {
+          // Call closed: return the rent of the backup and of the web view copy.
+          const done: string[] = [];
+          for (const [what, acct] of [["backup", backupPda(call)], ["web view copy", viewPda(call)]] as const) {
+            if (!(await ctx.connection.getAccountInfo(acct))) continue;
             ctx.beforeSend();
             const kp = loadKey(c.deskKey);
-            const sig = await program(ctx.connection, kp).methods.closeBackup().accountsPartial({ authority: kp.publicKey, backup: backupPda(call), call }).rpc();
-            ctx.tx(`close_backup ${c.call} (rent back to ${c.deskName})`, sig);
-            return "backup closed";
+            const sig = await program(ctx.connection, kp).methods.closeBackup().accountsPartial({ authority: kp.publicKey, backup: acct, call }).rpc();
+            ctx.tx(`close ${what} ${acct.toBase58()} of call ${c.call} (rent back to ${c.deskName})`, sig);
+            done.push(`${what} closed`);
           }
-          return null;
+          return done.length ? done.join(", ") : null;
         }
         const desk = a.desk as PublicKey;
         const tag = `${g.kind === "rehearsal" ? "REHEARSAL " : ""}${c.deskName} ${g.label}`;
