@@ -1,0 +1,15 @@
+import "dotenv/config";
+import { PublicKey } from "@solana/web3.js";
+import { PmAmmClient } from "@pm-amm/sdk";
+import { PM_AMM_PROGRAM_ID } from "../../packages/sdk/src/pmAmm.ts";
+import { readLiquidity } from "../../packages/sdk/src/pmAmmOps.ts";
+import { loadKey } from "../keys.ts";
+import { conn } from "../rpc.ts";
+const c = conn();
+const mint = new PublicKey(process.env.USDC_MINT!);
+const pm = PmAmmClient.readOnly(c, PM_AMM_PROGRAM_ID, mint);
+const g = (await pm.accounts.groupMarket.fetch(new PublicKey(process.argv[2]!))) as any;
+const legs = g.legs.slice(0, g.legCount);
+console.log(Buffer.from(g.name).toString().replace(/\0+$/, ""), "end", new Date(Number(g.endTs.toString()) * 1000).toISOString(), "resolved", g.resolved, "winningLeg", g.winningLeg);
+for (const l of await readLiquidity(c, mint, loadKey("treasury").publicKey, legs)) console.log(JSON.stringify(l, (k, v) => (typeof v === "bigint" ? v.toString() : v)));
+process.exit(0);

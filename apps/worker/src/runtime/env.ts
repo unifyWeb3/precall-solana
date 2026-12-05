@@ -1,4 +1,4 @@
-// Load precall-solana/.env by absolute path (pnpm --filter and systemd run with other cwds).
+// Load precall-solana/.env by absolute path (pnpm --filter runs with another cwd).
 // Import this first: ESM evaluates imports in order, and scripts/rpc.ts reads RPC_URLS at import.
 import path from "node:path";
 import dotenv from "dotenv";

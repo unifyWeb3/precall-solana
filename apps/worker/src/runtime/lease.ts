@@ -2,7 +2,7 @@
 // File run/<name>.lease.json = { holder, pid, host, acquiredAt, expiresAt }. Every read-modify-write
 // happens inside an mkdir mutex (atomic on POSIX), so two processes can never both take or renew
 // the lease. A lease that is not renewed expires after TTL and can then be taken over.
-// Scope: one machine. Run the worker on one machine at a time (see deploy/deploy.sh).
+// Scope: one machine. The worker runs on this laptop only (no VPS; decision 2026-12-05).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

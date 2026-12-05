@@ -26,7 +26,7 @@ export async function sweep(opts: { connection: Connection; mint: PublicKey; fau
     say(`${what}: ${sig}`);
   };
   let claimed = 0, swept = 0;
-  // Only the project keys present on this machine (the VPS carries only the worker's keys).
+  // Only the project keys present on this machine.
   for (const k of [...KEY_NAMES.filter((k) => !SKIP.includes(k) && fs2.existsSync(keyPath(k))), "treasury" as KeyName]) {
     const pk = loadKey(k).publicKey;
     const res = await fetch(opts.faucetUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: pk.toBase58() }) });

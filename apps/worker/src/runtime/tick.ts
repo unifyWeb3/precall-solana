@@ -11,17 +11,24 @@ import { loadKey } from "../../../../scripts/keys.ts";
 import { watchdog, withdrawThenReveal, writeWatchdog, type WatchdogHit } from "../crank/reveal.ts";
 import { DESK_GATES } from "../council/gates.config.ts";
 import { sweep } from "../jobs/sweep.ts";
+import { demoUnlocks, resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
+import { overdueWithdrawals, withdrawGroup } from "../crank/withdraw.ts";
+import { loadRegistry } from "../results/registry.ts";
+import type { KeyName } from "../../../../scripts/keys.ts";
 import { publishJob } from "../jobs/publish.ts";
 import { alert } from "./alerts.ts";
 import { nextDeadlines, readHeartbeat, STALE_MS, writeHeartbeat } from "./heartbeat.ts";
 import { RUN_DIR, type Lease } from "./lease.ts";
 import { log } from "./log.ts";
+import { callRows, delayedInGap, recordGap, writeCallsTable } from "./report.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 const STATUS = path.join(ROOT, "research/STATUS.md");
 const OPS_LOG = path.join(ROOT, "research/OPS_LOG.md");
 const SWEEP_STATE = path.join(RUN_DIR, "sweep-last.json");
 const SWEEP_EVERY_MS = 60 * 60_000;
+/** Gaps longer than this go into STATUS.md with what they delayed. */
+const GAP_LOG_MS = 5 * 60_000;
 
 export async function runTick(opts: { connection: Connection; lease: Lease; tick: number; mint: PublicKey }): Promise<Record<string, string>> {
   const { connection, lease, mint } = opts;
@@ -38,12 +45,28 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     log(ms > 120_000 ? "WARN" : "INFO", `tick ${opts.tick} job ${name}: ${jobs[name]} (${ms} ms${ms > 120_000 ? ", slow" : ""})`);
   };
 
-  // 1) Heartbeat gap: the previous tick (any instance) is older than 10 min.
+  const registry = loadRegistry();
+  const groups = [...registry.values()];
+
+  // 1) Heartbeat gap: > 5 min since the previous tick is logged in STATUS.md with what fell due
+  // inside it; > 10 min is also CRITICAL + Telegram. The jobs below then catch up in order.
   const extra: string[] = [];
   await job("heartbeat-gap", async () => {
     const prev = readHeartbeat();
     if (!prev) return "first heartbeat";
     const age = Date.now() - Date.parse(prev.last_tick_at);
+    if (age > GAP_LOG_MS) {
+      const from = Math.floor(Date.parse(prev.last_tick_at) / 1000);
+      const to = Math.floor(Date.now() / 1000);
+      let delayed: string[];
+      try {
+        delayed = await delayedInGap(connection, mint, groups, from, to);
+      } catch (e) {
+        delayed = [`(could not list: ${(e as Error).message.slice(0, 80)})`];
+      }
+      recordGap(STATUS, from, to, delayed);
+      log("WARN", `gap of ${Math.round(age / 60_000)} min since the previous tick; delayed: ${delayed.join("; ") || "nothing"}`);
+    }
     if (age <= STALE_MS) return `previous tick ${Math.round(age / 1000)}s ago`;
     const msg = `worker heartbeat was ${Math.round(age / 60_000)} min old at ${new Date().toISOString()} (gap in ticks; worker was down or asleep)`;
     extra.push(msg);
@@ -51,7 +74,94 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return `STALE ${Math.round(age / 60_000)} min, alert ${await alert("heartbeat-gap", msg)}`;
   });
 
-  // 2) Reveal watchdog -> STATUS.md (every tick) + Telegram.
+  // Order after any gap (user rule, 2026-12-05): liquidity out first, then reveals, then
+  // resolution and settlement. Each step re-reads the chain, so a late tick just catches up.
+  const opsTx = (what: string, sig: string, why: string) => {
+    fs.appendFileSync(OPS_LOG, `| ${new Date().toISOString().slice(0, 16).replace("T", " ")} | worker: ${what} | ${why} | https://solscan.io/tx/${sig}?cluster=devnet |\n`);
+    log("INFO", `${what}: ${sig}`);
+  };
+  const ctx = (why: string): CrankCtx => ({
+    connection,
+    mint,
+    now: Math.floor(Date.now() / 1000),
+    beforeSend: () => lease.assertHeld(),
+    tx: (w, sig) => opsTx(w, sig, why),
+    critical: async (key, msg) => {
+      extra.push(msg);
+      log("CRITICAL", msg);
+      await alert(key, `CRITICAL ${msg}`);
+    },
+    info: (m) => log("INFO", m),
+  });
+
+  // 3) Withdraw: every market past kickoff + 15 min where the treasury still has LP shares.
+  await job("withdraw", async () => {
+    const lockOf = new Map<string, number>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const reader: any = new Program(idl as never, new AnchorProvider(connection, new Wallet(Keypair.generate()), { commitment: "confirmed" }));
+    for (const c of await reader.account.call.all()) {
+      const g = c.account.marketGroup.toBase58();
+      lockOf.set(g, Math.min(lockOf.get(g) ?? Infinity, Number(c.account.lockTs)));
+    }
+    const kickOf = (g: string) => (registry.get(g) ? Math.floor(Date.parse(registry.get(g)!.fixture.kickoff) / 1000) : undefined);
+    const due = await overdueWithdrawals({ connection, mint, treasury: loadKey("treasury").publicKey, lockOf: (g) => lockOf.get(g), kickoffOf: kickOf });
+    const out: string[] = [];
+    for (const d of due) {
+      const lateMin = Math.round((Date.now() / 1000 - d.dueTs) / 60);
+      const label = registry.get(d.group.toBase58())?.label ?? d.group.toBase58();
+      let r: Awaited<ReturnType<typeof withdrawGroup>>;
+      try {
+        r = await withdrawGroup({ connection, mint, treasury: loadKey("treasury"), legs: d.legs, beforeSend: () => lease.assertHeld() });
+      } catch (e) {
+        out.push(`${label}: withdraw failed (${(e as Error).message.slice(0, 120)}); next tick retries`);
+        continue;
+      }
+      for (const sig of r.signatures) opsTx(`withdraw treasury liquidity ${label} (due ${new Date(d.dueTs * 1000).toISOString().slice(0, 16)}Z, ${lateMin} min after due; kickoff from ${d.kickoffFrom})`, sig, "withdraw at kickoff + 15 min");
+      if (lateMin > 5) log("WARN", `withdraw ${label} ran ${lateMin} min late`);
+      out.push(`${label}: ${r.remaining === 0n ? "withdrawn" : `CRITICAL ${r.remaining} shares left`}`);
+    }
+    return out.length ? out.join("; ") : "no market due";
+  });
+
+  // 4) Demo-user unlocks every call before lock (the Loss path then shows an unlocker refund).
+  await job("demo-unlock", async () => {
+    const r = await demoUnlocks(ctx("demo-user unlock before lock"), groups);
+    return r.length ? r.join("; ") : "nothing to unlock";
+  });
+
+  // 5) Reveal (after the withdraw is confirmed on chain): real desks + every call in the run records.
+  await job("reveal", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const reader: any = new Program(idl as never, new AnchorProvider(connection, new Wallet(Keypair.generate()), { commitment: "confirmed" }));
+    const out: string[] = [];
+    const targets = new Map<string, KeyName>();
+    for (const d of Object.values(DESK_GATES)) {
+      const kp = loadKey(d.key as KeyName);
+      for (const c of await reader.account.call.all([{ memcmp: { offset: 8, bytes: deskPda(kp.publicKey).toBase58() } }])) targets.set(c.publicKey.toBase58(), d.key as KeyName);
+    }
+    for (const g of groups) for (const c of g.calls) targets.set(c.call, c.deskKey);
+    for (const [call, key] of targets) {
+      const a = await reader.account.call.fetchNullable(new PublicKey(call));
+      if (!a || a.revealed || Object.keys(a.result)[0] !== "none") continue;
+      const r = await withdrawThenReveal({ connection, mint, treasury: loadKey("treasury"), desk: loadKey(key), call: new PublicKey(call), beforeSend: () => lease.assertHeld(), log: (what, sig) => opsTx(what, sig, "reveal crank") });
+      if (r.status !== "not-due") out.push(`${key} ${call.slice(0, 8)}: ${r.status}${r.detail ? ` ${r.detail}` : ""}`);
+    }
+    return out.length ? out.join("; ") : "nothing due";
+  });
+
+  // 6) Resolve from two result sources (ESPN + football-data.org / OpenLigaDB), every 5 min.
+  await job("resolve", async () => {
+    const r = await resolveGroups(ctx("resolution from two result sources"), groups);
+    return r.length ? r.join("; ") : "nothing to resolve";
+  });
+
+  // 7) observe_resolution -> settlement delay -> settle -> desk claim -> unlocker claims -> close.
+  await job("settle", async () => {
+    const r = await settleCalls(ctx("settlement crank"), groups);
+    return r.length ? r.join("; ") : "nothing to settle";
+  });
+
+  // 8) Reveal watchdog -> STATUS.md (every tick) + Telegram.
   let hits: WatchdogHit[] = [];
   await job("watchdog", async () => {
     hits = await watchdog(connection);
@@ -63,35 +173,7 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return hits.length ? `${hits.length} CRITICAL` : "no call near its reveal deadline";
   });
 
-  // 3) Withdraw at kickoff + 15 min, then reveal (real desks; test desks have their own scripts).
-  await job("reveal-crank", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const reader: any = new Program(idl as never, new AnchorProvider(connection, new Wallet(Keypair.generate()), { commitment: "confirmed" }));
-    const out: string[] = [];
-    for (const d of Object.values(DESK_GATES)) {
-      const kp = loadKey(d.key);
-      const calls = await reader.account.call.all([{ memcmp: { offset: 8, bytes: deskPda(kp.publicKey).toBase58() } }]);
-      for (const c of calls) {
-        if (c.account.revealed || Object.keys(c.account.result)[0] !== "none") continue;
-        const r = await withdrawThenReveal({
-          connection,
-          mint,
-          treasury: loadKey("treasury"),
-          desk: kp,
-          call: c.publicKey,
-          beforeSend: () => lease.assertHeld(),
-          log: (what, sig) => {
-            fs.appendFileSync(OPS_LOG, `| ${new Date().toISOString().slice(0, 16).replace("T", " ")} | worker: ${what} | reveal crank | https://solscan.io/tx/${sig}?cluster=devnet |\n`);
-            log("INFO", `${what}: ${sig}`);
-          },
-        });
-        out.push(`${d.name} ${c.publicKey.toBase58().slice(0, 8)}: ${r.status}`);
-      }
-    }
-    return out.length ? out.join("; ") : "no open calls";
-  });
-
-  // 4) Hourly faucet sweep into the treasury (project wallets only, logged in OPS_LOG).
+  // 9) Hourly faucet sweep into the treasury (project wallets only, logged in OPS_LOG).
   await job("faucet-sweep", async () => {
     const last = fs.existsSync(SWEEP_STATE) ? (JSON.parse(fs.readFileSync(SWEEP_STATE, "utf8")) as { at: string }).at : null;
     if (last && Date.now() - Date.parse(last) < SWEEP_EVERY_MS) return `next after ${new Date(Date.parse(last) + SWEEP_EVERY_MS).toISOString()}`;
@@ -100,7 +182,7 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return `claimed ${r.claimed} mUSDC, swept ${r.swept} mUSDC, treasury ${r.treasury} mUSDC`;
   });
 
-  // 5) Publish windows: launch the council run (separate process, "markets" lease) once per window.
+  // 10) Publish windows: launch the council run (separate process, "markets" lease) once per window.
   await job("publish-window", async () => {
     const r = publishJob({ beforeLaunch: () => lease.assertHeld() });
     if (r.includes("CRITICAL")) {
@@ -110,7 +192,15 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return r;
   });
 
-  // 6) Heartbeat with the next 3 deadlines.
+  // 11) Calls table in STATUS.md: every call, status, next action, due time, settle projection.
+  await job("calls-table", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const rows = await callRows(connection, mint, groups, now);
+    writeCallsTable(STATUS, rows, now);
+    return `${rows.filter((r) => r.kind === "real").length} real, ${rows.filter((r) => r.kind === "rehearsal").length} rehearsal`;
+  });
+
+  // 12) Heartbeat with the next 3 deadlines.
   await job("heartbeat", async () => {
     const next = await nextDeadlines(connection, mint);
     writeHeartbeat({ last_tick_at: new Date().toISOString(), tick: opts.tick, holder: lease.holder, jobs, next_deadlines: next });

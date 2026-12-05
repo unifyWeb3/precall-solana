@@ -1,4 +1,4 @@
-// External heartbeat check (cron / systemd timer every 5 min): if research/HEARTBEAT.json is older
+// External heartbeat check (cron every 5 min): if research/HEARTBEAT.json is older
 // than 10 min, mark it CRITICAL in research/STATUS.md and send a Telegram alert. Exit 1 if stale.
 import "dotenv/config";
 import path from "node:path";

@@ -5,7 +5,7 @@
 import { z } from "zod";
 import type { EvidencePacket } from "./evidence.ts";
 import { VOTING_ROLES, type RoleVote, type SkepticReview, type VotingRole } from "./gates.ts";
-import type { LlmClient, LlmUsage } from "./llm.ts";
+import type { LlmClient, LlmRetry, LlmUsage } from "./llm.ts";
 
 export const Vote = z.object({
   outcome: z.enum(["home", "draw", "away", "abstain"]),
@@ -56,6 +56,8 @@ export interface RoleCall {
   firstTryValid: boolean;
   ms?: number;
   error?: string;
+  /** Transient (503 / timeout / dropped connection) retries for this role. */
+  retries: LlmRetry[];
 }
 export interface CouncilRun {
   provider: string;
@@ -73,12 +75,12 @@ export async function runCouncil(packet: EvidencePacket, llm: LlmClient): Promis
   const calls: RoleCall[] = [];
   const votes = {} as Record<VotingRole, RoleVote | null>;
   for (const role of VOTING_ROLES) {
-    const r = await llm.completeJson({ system: `${COMMON}\n\n${ROLE_FOCUS[role]}`, user, schema: Vote, schemaName: "vote" });
+    const r = await llm.completeJson({ system: `${COMMON}\n\n${ROLE_FOCUS[role]}`, user, schema: Vote, schemaName: "vote", label: `${packet.eventId} ${role}` });
     votes[role] = r.value;
-    calls.push({ role, ok: r.value !== null, attempts: r.attempts, cached: r.cached, usage: r.usage, firstTryValid: r.firstTryValid, ms: r.ms, ...(r.error ? { error: r.error } : {}) });
+    calls.push({ role, ok: r.value !== null, attempts: r.attempts, cached: r.cached, usage: r.usage, firstTryValid: r.firstTryValid, ms: r.ms, retries: r.retries ?? [], ...(r.error ? { error: r.error } : {}) });
   }
   const voteText = VOTING_ROLES.map((r) => `${r}: ${JSON.stringify(votes[r])}`).join("\n");
-  const s = await llm.completeJson({ system: `${COMMON}\n\n${SKEPTIC}`, user: `${user}\n\nVotes:\n${voteText}`, schema: Skeptic, schemaName: "skeptic_review" });
-  calls.push({ role: "skeptic", ok: s.value !== null, attempts: s.attempts, cached: s.cached, usage: s.usage, firstTryValid: s.firstTryValid, ms: s.ms, ...(s.error ? { error: s.error } : {}) });
+  const s = await llm.completeJson({ system: `${COMMON}\n\n${SKEPTIC}`, user: `${user}\n\nVotes:\n${voteText}`, schema: Skeptic, schemaName: "skeptic_review", label: `${packet.eventId} skeptic` });
+  calls.push({ role: "skeptic", ok: s.value !== null, attempts: s.attempts, cached: s.cached, usage: s.usage, firstTryValid: s.firstTryValid, ms: s.ms, retries: s.retries ?? [], ...(s.error ? { error: s.error } : {}) });
   return { provider: llm.provider, model: llm.model, eventId: packet.eventId, ranAt: new Date().toISOString(), votes, skeptic: s.value, calls };
 }
