@@ -1,0 +1,39 @@
+{
+  "name": "@precall/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build && node scripts/check-client-secrets.mjs",
+    "start": "next start -p 3100",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@pm-amm/sdk": "0.2.0",
+    "@precall/sdk": "workspace:*",
+    "@solana/spl-token": "0.4.15",
+    "@solana/wallet-adapter-base": "0.9.28",
+    "@solana/wallet-adapter-react": "0.15.40",
+    "@solana/wallet-adapter-react-ui": "0.9.40",
+    "@solana/wallet-adapter-solflare": "0.6.34",
+    "@solana/web3.js": "1.98.4",
+    "bs58": "^6.0.0",
+    "libsodium-wrappers": "0.8.4",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tweetnacl": "^1.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/libsodium-wrappers": "0.8.2",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,202 @@
+// Server-only chain reads. The RPC URL (with its API key) never leaves the server.
+import "server-only";
+import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import { PmAmmClient } from "@pm-amm/sdk";
+import idl from "@precall/sdk/idl/precall.json" with { type: "json" };
+import { readLegPrices } from "@precall/sdk/src/pmAmmOps.ts";
+import { DESKS, PM_AMM_PROGRAM_ID, USDC_MINT, deskPda, recordPda } from "../config";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+
+export function rpcUrl(): string {
+  const u = process.env.RPC_URL ?? process.env.RPC_URLS?.split(",")[0];
+  if (!u) throw new Error("RPC_URL is not set");
+  return u;
+}
+let conn: Connection | null = null;
+export function connection(): Connection {
+  conn ??= new Connection(rpcUrl(), { commitment: "confirmed" });
+  return conn;
+}
+export function program(): Any {
+  return new Program(idl as never, new AnchorProvider(connection(), new Wallet(Keypair.generate()), { commitment: "confirmed" }));
+}
+
+export type Result = "none" | "win" | "loss" | "noReveal" | "void";
+const RESULTS: Result[] = ["none", "win", "loss", "noReveal", "void"];
+const str = (b: number[] | Uint8Array) => Buffer.from(b).toString("utf8").replace(/\0+$/, "");
+
+export interface CallView {
+  call: string;
+  deskId: string;
+  deskName: string;
+  group: string;
+  label: string;
+  eventId: string | null;
+  lockTs: number;
+  revealDeadline: number | null;
+  bond: number; // raw mUSDC
+  unlockPrice: number;
+  confidenceBps: number;
+  gatesBitmap: number | null;
+  revealed: boolean;
+  revealedOutcome: number | null;
+  resolvedOutcome: number | null; // 255 = cancelled
+  result: Result;
+  unlockCount: number;
+  closed: boolean;
+  /** pm-AMM prices (home/draw/away, 0..1) at publish, from the permanent CallRecord. */
+  line: [number, number, number] | null;
+  publishedTs: number | null;
+  recordFinalized: boolean;
+}
+
+function fromRecord(r: Any, key: string, deskId: string, deskName: string): CallView {
+  return {
+    call: key,
+    deskId,
+    deskName,
+    group: r.marketGroup.toBase58(),
+    label: str(r.label),
+    eventId: str(r.eventId) || null,
+    lockTs: Number(r.kickoffTs),
+    revealDeadline: null,
+    bond: Number(r.bond),
+    unlockPrice: Number(r.unlockPrice),
+    confidenceBps: r.confidenceBps,
+    gatesBitmap: null,
+    revealed: r.revealedOutcome !== 255,
+    revealedOutcome: r.revealedOutcome === 255 ? null : r.revealedOutcome,
+    resolvedOutcome: r.resolvedOutcome === 255 && !r.finalized ? null : r.resolvedOutcome,
+    result: RESULTS[r.result] ?? "none",
+    unlockCount: r.unlockCount,
+    closed: true,
+    line: r.lineBps.map((x: number) => x / 10_000) as [number, number, number],
+    publishedTs: Number(r.publishedTs),
+    recordFinalized: r.finalized,
+  };
+}
+
+/** Every call of the live desks: open Call accounts merged with permanent CallRecords. */
+export async function listCalls(): Promise<CallView[]> {
+  const p = program();
+  const out = new Map<string, CallView>();
+  const pm = PmAmmClient.readOnly(connection(), PM_AMM_PROGRAM_ID, USDC_MINT);
+  for (const d of DESKS) {
+    const desk = deskPda(d.authority).toBase58();
+    const [calls, records] = await Promise.all([p.account.call.all([{ memcmp: { offset: 8, bytes: desk } }]), p.account.callRecord.all([{ memcmp: { offset: 8 + 32, bytes: desk } }])]);
+    for (const r of records) out.set(r.account.call.toBase58(), fromRecord(r.account, r.account.call.toBase58(), d.id, d.name));
+    for (const c of calls) {
+      const a = c.account;
+      const key = c.publicKey.toBase58();
+      const rec = out.get(key);
+      out.set(key, {
+        call: key,
+        deskId: d.id,
+        deskName: d.name,
+        group: a.marketGroup.toBase58(),
+        label: rec?.label ?? "",
+        eventId: rec?.eventId ?? null,
+        lockTs: Number(a.lockTs),
+        revealDeadline: Number(a.revealDeadline),
+        bond: Number(a.bond),
+        unlockPrice: Number(a.unlockPrice),
+        confidenceBps: a.confidenceBps,
+        gatesBitmap: a.gatesBitmap,
+        revealed: a.revealed,
+        revealedOutcome: a.revealed ? a.revealedOutcome : null,
+        resolvedOutcome: Number(a.resolutionSeenTs) > 0 ? a.resolvedOutcome : null,
+        result: (Object.keys(a.result)[0] as Result) ?? "none",
+        unlockCount: a.unlockCount,
+        closed: false,
+        line: rec?.line ?? null,
+        publishedTs: rec?.publishedTs ?? null,
+        recordFinalized: rec?.recordFinalized ?? false,
+      });
+    }
+  }
+  // Calls without a record: name from the pm-AMM group ("Home v Away 1X2").
+  for (const v of out.values()) {
+    if (v.label) continue;
+    try {
+      const g: Any = await pm.accounts.groupMarket.fetch(new PublicKey(v.group));
+      v.label = str(g.name).replace(/ 1X2$/, "");
+    } catch {
+      v.label = "Match";
+    }
+  }
+  return [...out.values()].filter((v) => !/^REHEARSAL|TEST MARKET/i.test(v.label)).sort((a, b) => a.lockTs - b.lockTs);
+}
+
+export async function getCall(id: string): Promise<CallView | null> {
+  let key: PublicKey;
+  try {
+    key = new PublicKey(id);
+  } catch {
+    return null;
+  }
+  const all = await listCalls();
+  return all.find((c) => c.call === key.toBase58()) ?? null;
+}
+
+export interface MarketView {
+  legs: string[];
+  prices: [number, number, number] | null;
+  endTs: number;
+  resolved: boolean;
+  winningLeg: number | null;
+}
+export async function getMarket(group: string): Promise<MarketView | null> {
+  const pm = PmAmmClient.readOnly(connection(), PM_AMM_PROGRAM_ID, USDC_MINT);
+  const g: Any = await pm.accounts.groupMarket.fetchNullable(new PublicKey(group));
+  if (!g) return null;
+  const legs: PublicKey[] = g.legs.slice(0, g.legCount);
+  let prices: [number, number, number] | null = null;
+  try {
+    prices = (await readLegPrices(connection(), USDC_MINT, legs)).map((l) => l.price) as [number, number, number];
+  } catch {
+    prices = null;
+  }
+  return { legs: legs.map((l) => l.toBase58()), prices, endTs: Number(g.endTs.toString()), resolved: g.resolved, winningLeg: g.resolved ? g.winningLeg : null };
+}
+
+export interface DeskView {
+  id: string;
+  name: string;
+  policy: string;
+  authority: string;
+  calls: number;
+  wins: number;
+  losses: number;
+  voids: number;
+  totalBonded: number;
+  totalSlashed: number;
+  brierBps: number | null;
+  brierN: number;
+}
+export async function listDesks(): Promise<DeskView[]> {
+  const p = program();
+  return Promise.all(
+    DESKS.map(async (d) => {
+      const a: Any = await p.account.desk.fetchNullable(deskPda(d.authority));
+      return {
+        id: d.id,
+        name: d.name,
+        policy: d.policy,
+        authority: d.authority.toBase58(),
+        calls: a ? a.calls : 0,
+        wins: a ? a.wins : 0,
+        losses: a ? a.losses : 0,
+        voids: a ? a.voids : 0,
+        totalBonded: a ? Number(a.totalBonded) : 0,
+        totalSlashed: a ? Number(a.totalSlashed) : 0,
+        brierBps: a && a.brierN > 0 ? Number(a.brierSumBps) / a.brierN : null,
+        brierN: a ? a.brierN : 0,
+      };
+    }),
+  );
+}
+
+export { recordPda };
