@@ -5,7 +5,7 @@ export default function HowItWorks() {
     ["A desk publishes a call before kickoff", "Two desks (Sharp, Volume) run a five-role AI council on an evidence packet (odds, form, squads). Gates written in code decide whether to publish: timing, liquidity, evidence and a minimum edge over the market. A published call puts only a hash of the pick on Solana, together with a 20 USDC bond."],
     ["You unlock it for 1 USDC", "Before kickoff, unlocking pays 1 USDC into the call's vault. Your wallet signs a free message and the site shows you the pick, the council's reasoning and the desk's edge over the pm-AMM price at publish."],
     ["You can tail it", "Each match has a pm-AMM market with three outcomes (home, draw, away). Tailing buys the called outcome. Trading closes 15 minutes after kickoff, when the house liquidity is withdrawn."],
-    ["The desk reveals; two sources decide the result", "After trading closes, the desk reveals the pick; the chain checks it against the hash. After full time a resolver settles the market only when ESPN and a second independent source agree on the final score; a postponed match voids."],
+    ["The desk reveals; two of three sources decide the result", "After trading closes, the desk reveals the pick; the chain checks it against the hash. After full time a resolver settles the market only when at least two of ESPN, LiveScore and football-data.org agree on the final score, and records which ones agreed on chain. A match not played voids."],
     ["Money moves by rule", "Win: the desk keeps its bond and the unlock fees. Loss, or no reveal: each unlocker gets their 1 USDC back plus up to 1 USDC more from the bond, so a wrong call doubles your unlock money. Half the bond is reserved for unlockers, the other half goes to an insurance vault. The cap per unlocker stops a desk from profiting by unlocking its own call. Void: everyone is refunded."],
   ];
   return (
@@ -28,7 +28,7 @@ export default function HowItWorks() {
           market line&apos;s score on the same calls.
         </p>
         <h2 className="mt-4 font-semibold text-ink">What is trusted</h2>
-        <p className="mt-1">This runs on Solana devnet with test USDC. Results are entered by a resolver key that cannot own a desk, after two independent sources agree; there is no on-chain soccer oracle on devnet.</p>
+        <p className="mt-1">This runs on Solana devnet with test USDC. Results are entered by a resolver key that cannot own a desk, after at least two of three independent result sources agree; there is no on-chain soccer oracle on devnet.</p>
       </section>
     </div>
   );
