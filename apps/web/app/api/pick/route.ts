@@ -75,7 +75,13 @@ export async function POST(req: Request) {
   const d = info.data;
   const nonce = d.subarray(OFF_NONCE, OFF_NONCE + NONCE);
   const ct = d.subarray(OFF_NONCE + NONCE, OFF_NONCE + NONCE + CT);
-  const plain = nacl.secretbox.open(Uint8Array.from(ct), Uint8Array.from(nonce), viewKey());
+  let key: Uint8Array;
+  try {
+    key = viewKey();
+  } catch {
+    return deny(503, "pick service is not configured yet; try again later", c, w);
+  }
+  const plain = nacl.secretbox.open(Uint8Array.from(ct), Uint8Array.from(nonce), key);
   if (!plain) return deny(500, "pick copy could not be opened", c, w);
   const n = new DataView(plain.buffer, plain.byteOffset).getUint32(0);
   const payload = JSON.parse(zlib.gunzipSync(Buffer.from(plain.subarray(4, 4 + n))).toString("utf8"));

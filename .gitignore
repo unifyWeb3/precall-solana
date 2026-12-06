@@ -28,3 +28,4 @@ apps/worker/cache/
 # worker runtime: logs, lease and alert state
 logs/
 run/
+.vercel
