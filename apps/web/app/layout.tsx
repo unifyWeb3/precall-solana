@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
-import { WalletButton } from "@/components/WalletButton";
+import { WalletSlot } from "@/components/WalletSlot";
 import { Nav } from "@/components/Nav";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="order-3 w-full sm:order-none sm:w-auto sm:flex-1">
                 <Nav />
               </div>
-              <WalletButton />
+              <WalletSlot />
             </div>
           </header>
           <main id="main" className="mx-auto max-w-[1120px] px-4 py-6 sm:py-10">

@@ -14,6 +14,7 @@ import { Chip } from "@/components/Chip";
 import { Icon } from "@/components/Icon";
 import { WalletButton } from "@/components/WalletButton";
 import { useToast } from "@/components/Toast";
+import { WalletReady } from "@/components/Providers";
 
 /** What this wallet is owed on a settled pick (raw USDC), and the button label. */
 function owed(c: CallView): { amount: number; label: string; note: string } {
@@ -22,8 +23,16 @@ function owed(c: CallView): { amount: number; label: string; note: string } {
   return { amount: 0, label: "Close unlock", note: "Pick right: nothing is owed. Closing returns the small account deposit." };
 }
 
-/** Picks this wallet unlocked that still have an unlock account (claimed picks drop off), with the claim right here. */
 export default function MyCalls() {
+  return (
+    <WalletReady fallback={<div className="max-w-3xl space-y-4"><h1 className="text-3xl font-semibold tracking-tight">My calls</h1><div className="skeleton h-24 w-full" /></div>}>
+      <MyCallsInner />
+    </WalletReady>
+  );
+}
+
+/** Picks this wallet unlocked that still have an unlock account (claimed picks drop off), with the claim right here. */
+function MyCallsInner() {
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
   const toast = useToast();

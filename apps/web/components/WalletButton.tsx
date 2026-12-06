@@ -6,9 +6,9 @@ import { WalletReadyState } from "@solana/wallet-adapter-base";
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
 
 /** Wallet picker: Solflare always first, then any other detected wallet. */
-export function WalletButton() {
+export function WalletButton({ autoOpen = false }: { autoOpen?: boolean }) {
   const { wallets, select, connect, disconnect, publicKey, connecting, wallet } = useWallet();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const [err, setErr] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

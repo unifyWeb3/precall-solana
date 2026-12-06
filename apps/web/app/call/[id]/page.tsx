@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCall, getClosingPrices, getMarket, getResultMemo } from "@/lib/server/chain";
 import { CallActions } from "@/components/CallActions";
+import { WalletReady } from "@/components/Providers";
 import { Chip } from "@/components/Chip";
 import { Icon } from "@/components/Icon";
 import { Term } from "@/components/Term";
@@ -85,7 +86,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <div className="lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-          <CallActions c={c} legs={m?.legs ?? []} prices={m?.prices ?? null} marketResolved={Boolean(m?.resolved)} winningLeg={m?.winningLeg ?? null} marketEnd={m?.endTs ?? 0} />
+          <WalletReady fallback={<div className="h-64 rounded-[var(--radius-card)] border border-line bg-surface p-5" aria-label="Loading"><div className="skeleton h-5 w-32" /><div className="skeleton mt-4 h-11 w-full" /><div className="skeleton mt-3 h-3 w-48" /></div>}>
+            <CallActions c={c} legs={m?.legs ?? []} prices={m?.prices ?? null} marketResolved={Boolean(m?.resolved)} winningLeg={m?.winningLeg ?? null} marketEnd={m?.endTs ?? 0} />
+          </WalletReady>
         </div>
 
         <div className="space-y-4 lg:col-start-1 lg:row-start-2">
