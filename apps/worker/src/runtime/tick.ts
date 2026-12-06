@@ -59,11 +59,16 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     if (age > GAP_LOG_MS) {
       const from = Math.floor(Date.parse(prev.last_tick_at) / 1000);
       const to = Math.floor(Date.now() / 1000);
-      let delayed: string[];
-      try {
-        delayed = await delayedInGap(connection, mint, groups, from, to);
-      } catch (e) {
-        delayed = [`(could not list: ${(e as Error).message.slice(0, 80)})`];
+      // Right after a wake the network is often not back yet: retry the listing for up to ~45 s.
+      let delayed: string[] = [];
+      for (const waitMs of [0, 5_000, 15_000, 25_000]) {
+        if (waitMs) await new Promise((r) => setTimeout(r, waitMs));
+        try {
+          delayed = await delayedInGap(connection, mint, groups, from, to);
+          break;
+        } catch (e) {
+          delayed = [`(could not list: ${(e as Error).message.slice(0, 80)})`];
+        }
       }
       recordGap(STATUS, from, to, delayed);
       log("WARN", `gap of ${Math.round(age / 60_000)} min since the previous tick; delayed: ${delayed.join("; ") || "nothing"}`);
