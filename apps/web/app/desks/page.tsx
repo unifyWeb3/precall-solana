@@ -53,10 +53,10 @@ export default async function Desks() {
                   <thead className="text-xs text-muted">
                     <tr>
                       <th className="py-1 font-normal">Match</th>
-                      <th className="font-normal">Result</th>
-                      <th className="font-normal">Desk</th>
-                      <th className="font-normal">Market</th>
-                      <th className="font-normal">Brier desk / mkt</th>
+                      <th className="px-2 font-normal">Result</th>
+                      <th className="px-2 font-normal">Desk</th>
+                      <th className="px-2 font-normal">Market</th>
+                      <th className="pl-2 font-normal">Brier d / m</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -74,10 +74,10 @@ export default async function Desks() {
                                 {c.label}
                               </Link>
                             </td>
-                            <td>{c.result === "win" ? "✓ Win" : c.result === "loss" ? "✕ Loss" : c.result === "void" ? "Void" : c.result === "noReveal" ? "✕ No reveal" : "Open"}</td>
-                            <td>{pct(c.confidenceBps / 10_000, 0)}%</td>
-                            <td>{mkt === null ? <span className="text-muted">after reveal</span> : `${pct(mkt, 1)}%`}</td>
-                            <td>{settledHit === null || mkt === null ? "–" : `${brier(c.confidenceBps / 10_000, settledHit).toFixed(3)} / ${brier(mkt, settledHit).toFixed(3)}`}</td>
+                            <td className="px-2">{c.result === "win" ? "✓ Win" : c.result === "loss" ? "✕ Loss" : c.result === "void" ? "Void" : c.result === "noReveal" ? "✕ No reveal" : "Open"}</td>
+                            <td className="px-2">{pct(c.confidenceBps / 10_000, 0)}%</td>
+                            <td className="px-2">{mkt === null ? <span className="text-muted">hidden</span> : `${pct(mkt, 1)}%`}</td>
+                            <td className="pl-2">{settledHit === null || mkt === null ? "–" : `${brier(c.confidenceBps / 10_000, settledHit).toFixed(3)} / ${brier(mkt, settledHit).toFixed(3)}`}</td>
                           </tr>
                         );
                       })}
