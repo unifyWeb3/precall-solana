@@ -17,7 +17,9 @@
     "heartbeat:check": "tsx scripts/check-heartbeat.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@types/node": "^24.0.0",
+    "playwright-core": "^1.65.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },

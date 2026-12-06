@@ -1,0 +1,35 @@
+/* Precall design tokens: the single source for colour, type, radius, spacing and motion.
+   Contrast of every text pair is checked by scripts/design/contrast.mjs (WCAG AA).
+   Forbidden: purple / blue-violet, neon, gradients, glass, glow, emoji icons. */
+@theme {
+  /* Palette */
+  --color-paper: #f6f4ee; /* page background */
+  --color-surface: #ffffff; /* cards, panels */
+  --color-ink: #0f1b16; /* text, primary buttons */
+  --color-muted: #5b665f; /* secondary text */
+  --color-line: #e3dfd3; /* hairlines */
+  --color-pitch: #0e7a55; /* wins, positive, key accent */
+  --color-pitch-soft: #e7f3ee;
+  --color-stake: #b7791f; /* money at stake: borders and markers only (3.6:1) */
+  --color-stake-text: #956216; /* money at stake as text (5.2:1 on white) */
+  --color-stake-soft: #faf1e1;
+  --color-loss: #b3261e;
+  --color-loss-soft: #fbeae8;
+
+  /* Aliases kept for older components */
+  --color-card: #ffffff;
+  --color-win: #0e7a55;
+  --color-warn: #956216;
+
+  /* Radius and motion */
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+  --ease-calm: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Fonts come from next/font (self-hosted at build time) as CSS variables on <html>. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, Menlo, monospace;
+}

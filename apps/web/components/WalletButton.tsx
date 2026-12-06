@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 
@@ -10,21 +10,34 @@ export function WalletButton() {
   const { wallets, select, connect, disconnect, publicKey, connecting, wallet } = useWallet();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", close);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, [open]);
   const sorted = [...wallets].sort((a, b) => (a.adapter.name === "Solflare" ? -1 : b.adapter.name === "Solflare" ? 1 : 0));
 
   if (publicKey)
     return (
-      <button onClick={() => void disconnect()} className="rounded-md border border-line bg-card px-3 py-1.5 text-sm num" title="Disconnect">
-        {wallet?.adapter.name ?? "Wallet"} {short(publicKey.toBase58())}
+      <button onClick={() => void disconnect()} className="min-h-10 rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm" aria-label={`Connected ${wallet?.adapter.name ?? "wallet"} ${publicKey.toBase58()}. Disconnect`}>
+        <span className="num">{short(publicKey.toBase58())}</span>
       </button>
     );
   return (
-    <div className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="rounded-md bg-pitch px-3 py-1.5 text-sm font-medium text-white">
+    <div className="relative" ref={box}>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="min-h-10 rounded-[var(--radius-control)] bg-ink px-4 text-sm font-medium text-white">
         {connecting ? "Connecting…" : "Connect wallet"}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-20 mt-2 w-64 rounded-md border border-line bg-card p-2 shadow-lg">
+        <div role="menu" className="absolute right-0 z-30 mt-2 w-72 rounded-[var(--radius-card)] border border-line bg-surface p-2 shadow-[0_8px_24px_rgba(15,27,22,0.10)]">
           {sorted.map((w) => {
             const ready = w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable;
             return (
@@ -49,16 +62,16 @@ export function WalletButton() {
                     }
                   }
                 }}
-                className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-paper"
+                className="flex min-h-11 w-full items-center gap-2 rounded px-2 text-left text-sm hover:bg-paper"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={w.adapter.icon} alt="" width={20} height={20} />
                 <span className="flex-1">{w.adapter.name}</span>
-                <span className="text-xs text-muted">{ready ? "detected" : "install"}</span>
+                <span className="text-xs text-muted">{ready ? "Detected" : "Install"}</span>
               </button>
             );
           })}
-          <p className="px-2 pt-2 text-xs text-muted">Set your wallet to Devnet. Precall runs on Solana devnet with test USDC.</p>
+          <p className="px-2 pt-2 text-xs text-muted">In your wallet, switch the network to Devnet. Precall uses free test money only.</p>
           {err && <p className="px-2 pt-1 text-xs text-loss">{err}</p>}
         </div>
       )}

@@ -5,10 +5,10 @@
 // Kickoff: the call's lock_ts when a call exists on the group, else the fixture kickoff from the
 // run records, else market end - 2h30 (markets end at kickoff + 2h30).
 import { utils } from "@anchor-lang/core";
-import { PublicKey, type Connection, type Keypair } from "@solana/web3.js";
+import { PublicKey, Transaction, TransactionInstruction, sendAndConfirmTransaction, type Connection, type Keypair } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { PM_AMM_PROGRAM_ID } from "../../../../packages/sdk/src/pmAmm.ts";
-import { readLiquidity, withdrawAllLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
+import { readLegPrices, readLiquidity, withdrawAllLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
 import { POST_KICKOFF_H } from "../sources/liquidity.ts";
 import { REVEAL_TIMING } from "./reveal.ts";
 
@@ -59,9 +59,29 @@ export async function overdueWithdrawals(opts: { connection: Connection; mint: P
   return out.sort((a, b) => a.dueTs - b.dueTs);
 }
 
-export async function withdrawGroup(opts: { connection: Connection; mint: PublicKey; treasury: Keypair; legs: PublicKey[]; beforeSend?: () => void }): Promise<{ signatures: string[]; remaining: bigint }> {
+const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+
+/** Memo text recording the last prices before trading closed (read by the web's price board). */
+export const closingMemo = (group: string, prices: number[], ts: number) => `precall-close v1 group=${group} p=${prices.map((p) => Math.round(p * 10_000)).join(",")} t=${ts}`;
+
+/**
+ * Records the prices just before the withdraw (once liquidity is gone the legs hold no price), then
+ * withdraws. The memo is best effort: if it fails, the withdraw still runs.
+ */
+export async function withdrawGroup(opts: { connection: Connection; mint: PublicKey; treasury: Keypair; group?: PublicKey; legs: PublicKey[]; beforeSend?: () => void }): Promise<{ signatures: string[]; remaining: bigint; closing?: { signature?: string; error?: string } }> {
   opts.beforeSend?.();
+  let closing: { signature?: string; error?: string } | undefined;
+  if (opts.group) {
+    try {
+      const prices = (await readLegPrices(opts.connection, opts.mint, opts.legs)).map((l) => l.price);
+      if (prices.length !== 3 || !prices.every((p) => Number.isFinite(p))) throw new Error("no live price to record");
+      const memo = new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: opts.treasury.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(closingMemo(opts.group.toBase58(), prices, Math.floor(Date.now() / 1000))) });
+      closing = { signature: await sendAndConfirmTransaction(opts.connection, new Transaction().add(memo), [opts.treasury], { commitment: "confirmed" }) };
+    } catch (e) {
+      closing = { error: (e as Error).message.slice(0, 120) };
+    }
+  }
   const signatures = await withdrawAllLiquidity({ connection: opts.connection, treasury: opts.treasury, collateralMint: opts.mint, legs: opts.legs });
   const after = await readLiquidity(opts.connection, opts.mint, opts.treasury.publicKey, opts.legs);
-  return { signatures, remaining: after.reduce((a, l) => a + l.treasuryShares, 0n) };
+  return { signatures, remaining: after.reduce((a, l) => a + l.treasuryShares, 0n), closing };
 }

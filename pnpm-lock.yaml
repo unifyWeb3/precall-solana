@@ -13,7 +13,7 @@ importers:
         version: 1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@pm-amm/sdk':
         specifier: 0.2.0
-        version: 0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))
+        version: 0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))
       '@solana/spl-token':
         specifier: 0.4.15
         version: 0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -27,9 +27,15 @@ importers:
         specifier: ^17.2.0
         version: 17.4.2
     devDependencies:
+      '@axe-core/playwright':
+        specifier: ^4.14.1
+        version: 4.14.1(playwright-core@1.65.2)
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
+      playwright-core:
+        specifier: ^1.65.2
+        version: 1.65.2
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -44,7 +50,7 @@ importers:
         version: 1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@pm-amm/sdk':
         specifier: 0.2.0
-        version: 0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))
+        version: 0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))
       '@precall/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -142,7 +148,7 @@ importers:
         version: 1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@pm-amm/sdk':
         specifier: 0.2.0
-        version: 0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))
+        version: 0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))
       '@solana/spl-token':
         specifier: 0.4.15
         version: 0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -179,6 +185,12 @@ packages:
   '@anchor-lang/errors@1.2.2':
     resolution: {integrity: sha512-HDjFaqevcAaDxKRBDSmLMi/VbMRRgVBfFYxRWOOHSzUTiWUyMcnJcU40POZP/AKzA2j3P4UuhhHr+BzBWdkMIA==}
     engines: {node: '>=10'}
+
+  '@axe-core/playwright@4.14.1':
+    resolution: {integrity: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      playwright-core: '>= 1.0.0'
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -1754,6 +1766,10 @@ packages:
   asap@2.0.6:
     resolution: {integrity: sha512-BSHWgDSAiKs50o2Re8ppvp3seVHXSRM44cdSsT9FfNEUUZLOGWVCsiWaRPWM1Znn+mqZ1OfVZ3z3DWEzSp7hRA==}
 
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
+
   base-x@3.0.11:
     resolution: {integrity: sha512-xz7wQ8xDhdyP7tQxwdteLYeFfS68tSMNCZ/Y37WJ4bhGfKPpqEIlmIyueQHqOyoPhE6xNUqjzRr8ra0eF9VRvA==}
 
@@ -2466,6 +2482,11 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   pngjs@5.0.0:
     resolution: {integrity: sha512-40QW5YalBNfQo5yRYmiw7Yz6TKKVr3h6970B2YE+3fQpsWcrbj1PzJgxeJ19DRQjhMbKPIuMY8rFaXc8moolVw==}
     engines: {node: '>=10.13.0'}
@@ -2838,7 +2859,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@anchor-lang/borsh@1.2.2(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))':
+  '@anchor-lang/borsh@1.2.2(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))':
     dependencies:
       '@solana/web3.js': 1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       bn.js: 5.2.5
@@ -2846,7 +2867,7 @@ snapshots:
 
   '@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)':
     dependencies:
-      '@anchor-lang/borsh': 1.2.2(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))
+      '@anchor-lang/borsh': 1.2.2(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))
       '@anchor-lang/errors': 1.2.2
       '@noble/hashes': 1.8.0
       '@solana/web3.js': 1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -2864,6 +2885,11 @@ snapshots:
       - utf-8-validate
 
   '@anchor-lang/errors@1.2.2': {}
+
+  '@axe-core/playwright@4.14.1(playwright-core@1.65.2)':
+    dependencies:
+      axe-core: 4.14.1
+      playwright-core: 1.65.2
 
   '@babel/code-frame@7.29.17':
     dependencies:
@@ -3281,7 +3307,7 @@ snapshots:
 
   '@noble/hashes@2.4.0': {}
 
-  '@pm-amm/sdk@0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))':
+  '@pm-amm/sdk@0.2.0(@anchor-lang/core@1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/spl-token@0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0))(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))':
     dependencies:
       '@anchor-lang/core': 1.2.2(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@solana/spl-token': 0.4.15(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -3966,7 +3992,7 @@ snapshots:
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
 
-  '@solana/spl-token-group@0.0.7(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)':
+  '@solana/spl-token-group@0.0.7(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)':
     dependencies:
       '@solana/codecs': 2.0.0-rc.1(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)
       '@solana/web3.js': 1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -3974,7 +4000,7 @@ snapshots:
       - fastestsmallesttextencoderdecoder
       - typescript
 
-  '@solana/spl-token-metadata@0.1.6(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)':
+  '@solana/spl-token-metadata@0.1.6(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)':
     dependencies:
       '@solana/codecs': 2.0.0-rc.1(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)
       '@solana/web3.js': 1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -3986,8 +4012,8 @@ snapshots:
     dependencies:
       '@solana/buffer-layout': 4.0.1
       '@solana/buffer-layout-utils': 0.3.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
-      '@solana/spl-token-group': 0.0.7(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)
-      '@solana/spl-token-metadata': 0.1.6(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)
+      '@solana/spl-token-group': 0.0.7(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)
+      '@solana/spl-token-metadata': 0.1.6(@solana/web3.js@1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.0.2)
       '@solana/web3.js': 1.98.4(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       buffer: 6.0.3
     transitivePeerDependencies:
@@ -4453,6 +4479,8 @@ snapshots:
 
   asap@2.0.6: {}
 
+  axe-core@4.14.1: {}
+
   base-x@3.0.11:
     dependencies:
       safe-buffer: 5.2.1
@@ -4781,7 +4809,7 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isomorphic-ws@4.0.1(ws@7.5.14(bufferutil@4.2.0)):
+  isomorphic-ws@4.0.1(ws@7.5.14(bufferutil@4.2.0)(utf-8-validate@6.1.0)):
     dependencies:
       ws: 7.5.14(bufferutil@4.2.0)(utf-8-validate@6.1.0)
 
@@ -4794,7 +4822,7 @@ snapshots:
       delay: 5.0.0
       es6-promisify: 5.0.0
       eyes: 0.1.8
-      isomorphic-ws: 4.0.1(ws@7.5.14(bufferutil@4.2.0))
+      isomorphic-ws: 4.0.1(ws@7.5.14(bufferutil@4.2.0)(utf-8-validate@6.1.0))
       json-stringify-safe: 5.0.1
       stream-json: 1.9.1
       uuid: 8.3.2
@@ -5193,6 +5221,8 @@ snapshots:
   picomatch@2.3.2: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.65.2: {}
 
   pngjs@5.0.0: {}
 

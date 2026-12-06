@@ -117,11 +117,13 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
       const label = registry.get(d.group.toBase58())?.label ?? d.group.toBase58();
       let r: Awaited<ReturnType<typeof withdrawGroup>>;
       try {
-        r = await withdrawGroup({ connection, mint, treasury: loadKey("treasury"), legs: d.legs, beforeSend: () => lease.assertHeld() });
+        r = await withdrawGroup({ connection, mint, treasury: loadKey("treasury"), group: d.group, legs: d.legs, beforeSend: () => lease.assertHeld() });
       } catch (e) {
         out.push(`${label}: withdraw failed (${(e as Error).message.slice(0, 120)}); next tick retries`);
         continue;
       }
+      if (r.closing?.signature) opsTx(`closing-price memo ${label} (prices just before the withdraw, shown on the Call page)`, r.closing.signature, "record the last price before trading closes");
+      else if (r.closing?.error) log("WARN", `closing-price memo ${label} not sent: ${r.closing.error} (withdraw continues)`);
       for (const sig of r.signatures) opsTx(`withdraw treasury liquidity ${label} (due ${new Date(d.dueTs * 1000).toISOString().slice(0, 16)}Z, ${lateMin} min after due; kickoff from ${d.kickoffFrom})`, sig, "withdraw at kickoff + 15 min");
       if (lateMin > 5) log("WARN", `withdraw ${label} ran ${lateMin} min late`);
       out.push(`${label}: ${r.remaining === 0n ? "withdrawn" : `CRITICAL ${r.remaining} shares left`}`);

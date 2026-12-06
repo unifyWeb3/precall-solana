@@ -5,7 +5,7 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "@precall/sdk/idl/precall.json" with { type: "json" };
 import { readLegPrices } from "@precall/sdk/src/pmAmmOps.ts";
-import { DESKS, PM_AMM_PROGRAM_ID, RESOLVER, USDC_MINT, deskPda, recordPda } from "../config";
+import { DESKS, PM_AMM_PROGRAM_ID, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -221,6 +221,17 @@ export async function getResultMemo(group: string): Promise<ResultMemo | null> {
     const readings = [...text.matchAll(/(espn|livescore|football-data)=(\w+)(?::(\d+-\d+))?:([0-9a-f]{64})/g)].map((m) => ({ source: m[1]!, state: m[2]!, score: m[3] ?? null, sha256: m[4]! }));
     if (!leg || !agreed) continue;
     return { signature: s.signature, leg: Number(leg[1]), agreed: agreed[1]!.split("+"), readings };
+  }
+  return null;
+}
+
+/** Prices just before trading closed: the treasury's "precall-close" memo, sent right before the withdraw. */
+export async function getClosingPrices(group: string): Promise<{ prices: [number, number, number]; ts: number; signature: string } | null> {
+  const sigs = await connection().getSignaturesForAddress(TREASURY, { limit: 1000 }, "confirmed");
+  for (const s of sigs) {
+    if (s.err || !s.memo) continue;
+    const m = new RegExp(`precall-close v1 group=${group} p=(\\d+),(\\d+),(\\d+) t=(\\d+)`).exec(s.memo);
+    if (m) return { prices: [Number(m[1]) / 10_000, Number(m[2]) / 10_000, Number(m[3]) / 10_000], ts: Number(m[4]), signature: s.signature };
   }
   return null;
 }

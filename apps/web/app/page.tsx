@@ -1,45 +1,123 @@
 import Link from "next/link";
 import { getMarket, listCalls, type MarketView } from "@/lib/server/chain";
-import { CallRow } from "@/components/CallRow";
+import { PickCard } from "@/components/PickCard";
+import { Icon } from "@/components/Icon";
+import { Term } from "@/components/Term";
 import { phase } from "@/lib/status";
+import { isPractice } from "@/lib/labels";
+import { CASE_STUDY } from "@/lib/caseStudy";
+import { explorerTx } from "@/lib/config";
 
-export const revalidate = 20;
+export const revalidate = 30;
 
-export default async function Today() {
+const STEPS = [
+  { n: "1", title: "Unlock the pick", body: "Before kickoff, pay 1 USDC to see the AI analyst's pick and why.", icon: "unlock" as const },
+  { n: "2", title: "Back it, if you agree", body: "Buy the picked outcome on the market. A share pays 1 USDC if it happens.", icon: "coins" as const },
+  { n: "3", title: "Wrong? You're paid back", body: "The analyst staked 20 USDC. If the pick loses, you get your 1 USDC back plus up to 1 USDC more.", icon: "check" as const },
+];
+
+export default async function Home() {
   const now = Math.floor(Date.now() / 1000);
-  const calls = await listCalls();
+  const all = await listCalls({ all: true });
+  const real = all.filter((c) => !isPractice(c.label));
+  const practice = all.filter((c) => /^Practice\b/i.test(c.label) && phase(c, now) === "open");
+  const live = real.filter((c) => phase(c, now) !== "settled").sort((a, b) => a.lockTs - b.lockTs);
+  const done = real.filter((c) => phase(c, now) === "settled").sort((a, b) => b.lockTs - a.lockTs).slice(0, 6);
   const markets = new Map<string, MarketView | null>();
-  await Promise.all([...new Set(calls.map((c) => c.group))].map(async (g) => markets.set(g, await getMarket(g).catch(() => null))));
-  const live = calls.filter((c) => phase(c, now) !== "settled").sort((a, b) => a.lockTs - b.lockTs);
-  const done = calls.filter((c) => phase(c, now) === "settled").sort((a, b) => b.lockTs - a.lockTs).slice(0, 10);
+  await Promise.all([...new Set([...live, ...practice, ...done].map((c) => c.group))].map(async (g) => markets.set(g, await getMarket(g).catch(() => null))));
+  const updated = new Date(now * 1000).toISOString().slice(11, 16);
+
   return (
-    <div className="space-y-8">
-      <section className="max-w-3xl">
-        <h1 className="text-3xl font-semibold leading-tight tracking-tight">Real money behind every call. If it&apos;s wrong, you get paid back.</h1>
-        <p className="mt-3 text-base text-muted">
-          Each pre-match pick is locked on Solana with a <strong className="text-ink">20 USDC bond</strong> from the desk that made it. Unlock it for 1 USDC before kickoff, read the reasoning, and tail it on the pm-AMM market. If the call loses,
-          the bond pays you back: your 1 USDC plus up to 1 USDC more. Every call is scored against the market price at the moment it was published.
-        </p>
-        <p className="mt-2 text-sm text-muted">
-          Devnet test funds: connect Solflare (set to Devnet), press <em>Get test funds</em>, then unlock a call. <Link href="/how-it-works" className="underline">How it works</Link>
-        </p>
+    <div className="space-y-14">
+      <section className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+        <div>
+          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s money on the line.</h1>
+          <p className="mt-4 max-w-xl text-lg text-muted">
+            An <Term k="analyst">AI analyst</Term> stakes 20 USDC on every pick before kickoff. Unlock a pick for 1 USDC. If it&apos;s wrong, the stake pays you back.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a href="#picks" className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-ink px-5 text-sm font-medium text-white">
+              See the picks <Icon name="arrow" />
+            </a>
+            <Link href="/about" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-ink px-5 text-sm font-medium">
+              How it works
+            </Link>
+          </div>
+        </div>
+        <ol className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
+          {STEPS.map((s) => (
+            <li key={s.n} className="flex gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+              <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper text-sm font-medium">{s.n}</span>
+              <span>
+                <strong className="block text-sm font-semibold">{s.title}</strong>
+                <span className="text-sm text-muted">{s.body}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <section aria-labelledby="open-h">
-        <h2 id="open-h" className="mb-3 text-lg font-semibold">Today&apos;s calls</h2>
+      <section id="picks" aria-labelledby="picks-h" className="scroll-mt-6">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="picks-h" className="text-2xl font-semibold tracking-tight">Upcoming picks</h2>
+          <p className="num text-xs text-muted">Updated {updated} UTC · refreshes every 30 s</p>
+        </div>
         {live.length ? (
-          <ul className="space-y-3">{live.map((c) => <CallRow key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
+          <ul className="grid gap-4 md:grid-cols-2">{live.map((c) => <PickCard key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
         ) : (
-          <p className="rounded-lg border border-line bg-card p-4 text-sm text-muted">
-            No open calls right now. The desks would rather publish no call than a weak one: every call must pass timing, liquidity, evidence and confidence gates in code. The next council run is 20:15–23:00 UTC.
-          </p>
+          <div className="rounded-[var(--radius-card)] border border-dashed border-line bg-surface p-5">
+            <p className="font-medium">No pick is open right now.</p>
+            <p className="mt-1 text-sm text-muted">
+              Picks appear between 45 minutes and 24 hours before kickoff, and only when they pass all four <Term k="checks">quality checks</Term>. The analysts would rather publish nothing than a weak pick.
+              {practice.length > 0 ? " Meanwhile, try the whole flow on the practice pick below." : ""}
+            </p>
+          </div>
         )}
+      </section>
+
+      {practice.length > 0 && (
+        <section aria-labelledby="practice-h">
+          <h2 id="practice-h" className="text-lg font-semibold">Try it on a practice pick</h2>
+          <p className="mb-3 mt-1 max-w-2xl text-sm text-muted">Not a real match: a test market that stays open so you can run every step with free test money. Practice activity is always counted separately from real picks.</p>
+          <ul className="grid gap-4 md:grid-cols-2">{practice.map((c) => <PickCard key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
+        </section>
+      )}
+
+      <section aria-labelledby="case-h" className="grid gap-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-8 lg:grid-cols-[1fr_1.3fr]">
+        <div>
+          <p className="text-xs font-medium text-stake-text">Case study</p>
+          <h2 id="case-h" className="mt-1 font-serif text-3xl leading-tight">{CASE_STUDY.title}</h2>
+          <p className="mt-3 text-muted">{CASE_STUDY.summary}</p>
+          <Link href={`/call/${CASE_STUDY.call}`} className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-medium underline">
+            Open the pick <Icon name="arrow" />
+          </Link>
+          <p className="mt-4 rounded-[var(--radius-control)] bg-stake-soft p-3 text-xs text-ink">{CASE_STUDY.note}</p>
+        </div>
+        <ol className="relative space-y-3 border-l border-line pl-5">
+          {CASE_STUDY.steps.map((s) => (
+            <li key={s.sig} className="relative">
+              <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-pitch" aria-hidden />
+              <span className="num text-xs text-muted">{s.at} UTC</span>
+              <p className="text-sm">
+                {s.what}{" "}
+                <a href={explorerTx(s.sig)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted underline">
+                  tx <Icon name="external" className="h-3 w-3" />
+                </a>
+              </p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {done.length > 0 && (
         <section aria-labelledby="done-h">
-          <h2 id="done-h" className="mb-3 text-lg font-semibold">Settled</h2>
-          <ul className="space-y-3">{done.map((c) => <CallRow key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="done-h" className="text-xl font-semibold">Settled picks</h2>
+            <Link href="/analysts" className="text-sm underline">
+              Full record by analyst
+            </Link>
+          </div>
+          <ul className="grid gap-4 md:grid-cols-2">{done.map((c) => <PickCard key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
         </section>
       )}
     </div>

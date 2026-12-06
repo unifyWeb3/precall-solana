@@ -52,6 +52,7 @@ export const HOUSE_WALLETS = new Set([
   "9M5Ns46uqXxRRoqa6RTSXs4jJt9UKsw2aanRjax9fdiK", // web-smoke-c
   "AxAzJqD3rc261a51pWEy1muxwGCgMWvdjrGSdjEVcNP2", // web-smoke-d
 ]);
+export const TREASURY = new PublicKey("9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN");
 export const WEB_FAUCET = new PublicKey("F5iefEZfmC3ppBTPFDokzBDSSnqr2ukR3YWCwdCXV17b");
 
 /** Operational notes shown on a call's page, kept on the record (never removed to look better). */
@@ -59,5 +60,5 @@ export const CALL_NOTES: Record<string, string> = {
   // Lazio v Atalanta: the laptop worker was offline 08:39-18:22Z, so the post-kickoff liquidity
   // withdraw (due 14:15Z) ran at 18:24Z. research/OPS_LOG.md, 2026-12-06.
   VEd53YFWRnuGtTpmazMQVhxFiaXkL1kez4xPz8fwGUY:
-    "Our liquidity stayed in the market after kickoff (worker offline), so trading continued during the match. The withdraw due at 14:15 UTC ran at 18:24 UTC; one outside wallet bought all three outcomes (2 test USDC each) around minute 26.",
+    "Our liquidity stayed in the market after kickoff (worker offline), so trading continued during the match. Trading was due to close at 14:15 UTC and closed at 18:24 UTC; one outside wallet bought all three outcomes (2 test USDC each) around minute 26.",
 };

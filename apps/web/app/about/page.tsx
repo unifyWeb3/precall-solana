@@ -24,7 +24,7 @@ export default function HowItWorks() {
       <section className="text-sm text-muted">
         <h2 className="font-semibold text-ink">Scored against the market, with money at stake</h2>
         <p className="mt-1">
-          Every call&apos;s market line at publish is recorded on chain in a permanent record. The <Link href="/desks" className="underline">Desks</Link> page scores each desk on settled calls only (Brier score) next to the
+          Every call&apos;s market line at publish is recorded on chain in a permanent record. The <Link href="/analysts" className="underline">Desks</Link> page scores each desk on settled calls only (Brier score) next to the
           market line&apos;s score on the same calls.
         </p>
         <h2 className="mt-4 font-semibold text-ink">What is trusted</h2>

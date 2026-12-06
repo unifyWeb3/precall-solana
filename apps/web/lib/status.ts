@@ -24,21 +24,21 @@ export function dur(secs: number): string {
 export function statusText(c: Pick<CallView, "lockTs" | "revealed" | "result" | "revealedOutcome">, now: number): { label: string; detail: string; tone: "open" | "neutral" | "win" | "loss" } {
   switch (phase(c, now)) {
     case "open":
-      return { label: "Open", detail: `Unlocks close at kickoff, in ${dur(c.lockTs - now)}`, tone: "open" };
+      return { label: "Open", detail: `Unlocks close at kickoff, in ${dur(c.lockTs - now)}.`, tone: "open" };
     case "locked":
-      return { label: "Locked", detail: `Kicked off. Trading closes in ${dur(c.lockTs + WITHDRAW_AFTER_LOCK_SECS - now)}; the pick is revealed after that.`, tone: "neutral" };
+      return { label: "In play", detail: `Kicked off. Trading closes in ${dur(c.lockTs + WITHDRAW_AFTER_LOCK_SECS - now)}; the pick is revealed after that.`, tone: "neutral" };
     case "closed":
-      return { label: "Trading closed", detail: "Liquidity withdrawn; the desk reveals the pick next.", tone: "neutral" };
+      return { label: "Trading closed", detail: "Trading has closed. The analyst reveals the pick next.", tone: "neutral" };
     case "revealed":
-      return { label: `Revealed: ${OUTCOMES[c.revealedOutcome ?? 0]}`, detail: "Waiting for the final result from two sources.", tone: "neutral" };
+      return { label: `Pick: ${OUTCOMES[c.revealedOutcome ?? 0]}`, detail: "Pick revealed. Waiting for the final score from at least two of three sources.", tone: "neutral" };
     case "settled":
       return c.result === "win"
-        ? { label: "Win", detail: "The call was right; the desk keeps its bond.", tone: "win" }
+        ? { label: "Pick right", detail: "The pick was right. The analyst keeps the stake.", tone: "win" }
         : c.result === "loss"
-          ? { label: "Loss", detail: "The call was wrong; the bond paid the unlockers back.", tone: "loss" }
+          ? { label: "Pick wrong", detail: "The pick was wrong. The analyst's stake paid back everyone who unlocked it.", tone: "loss" }
           : c.result === "noReveal"
-            ? { label: "No reveal", detail: "The desk never revealed; the bond paid the unlockers.", tone: "loss" }
-            : { label: "Void", detail: "Match not played; everyone was refunded.", tone: "neutral" };
+            ? { label: "Not revealed", detail: "The analyst never revealed the pick, so the stake paid the unlockers.", tone: "loss" }
+            : { label: "Not played", detail: "Match not played. Everyone was refunded.", tone: "neutral" };
   }
 }
 

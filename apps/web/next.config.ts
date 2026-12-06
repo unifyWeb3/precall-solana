@@ -7,5 +7,12 @@ const config: NextConfig = {
   poweredByHeader: false,
   // @anchor-lang/core's browser build still references fs (NodeWallet); never called in the browser.
   turbopack: { resolveAlias: { fs: { browser: "./lib/empty.cjs" } } },
+  // Old page names keep working (links already shared).
+  async redirects() {
+    return [
+      { source: "/desks", destination: "/analysts", permanent: false },
+      { source: "/how-it-works", destination: "/about", permanent: false },
+    ];
+  },
 };
 export default config;

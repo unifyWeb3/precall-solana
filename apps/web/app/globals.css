@@ -1,22 +1,13 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
-@theme {
-  --color-paper: #f6f5f1;
-  --color-card: #ffffff;
-  --color-ink: #16181a;
-  --color-muted: #5d6166;
-  --color-line: #dedbd3;
-  --color-pitch: #0f5c3a;
-  --color-pitch-soft: #e3efe8;
-  --color-win: #12693f;
-  --color-loss: #a32d22;
-  --color-warn: #8a5a00;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
-
-html { background: var(--color-paper); color: var(--color-ink); }
-body { font-family: var(--font-sans); }
+html { background: var(--color-paper); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
+body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
+/* Numbers line up in columns (tabular figures). Prices and amounts use the tabular mono (.figure). */
 .num { font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid var(--color-pitch); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.figure { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 4px; }
+.skeleton { background: var(--color-line); border-radius: 6px; animation: pulse 1.6s var(--ease-calm) infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+.figures dd { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }

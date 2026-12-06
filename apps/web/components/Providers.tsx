@@ -2,6 +2,7 @@
 import { useMemo, type ReactNode } from "react";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
+import { ToastProvider } from "./Toast";
 
 /** Solflare is registered explicitly and listed first; other Wallet Standard wallets are detected after it. */
 export function Providers({ children }: { children: ReactNode }) {
@@ -10,7 +11,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ConnectionProvider endpoint={endpoint} config={{ commitment: "confirmed" }}>
       <WalletProvider wallets={wallets} autoConnect>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </WalletProvider>
     </ConnectionProvider>
   );

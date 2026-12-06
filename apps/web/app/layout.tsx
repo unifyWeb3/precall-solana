@@ -1,48 +1,51 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { WalletButton } from "@/components/WalletButton";
-import { TestFunds } from "@/components/TestFunds";
+import { Nav } from "@/components/Nav";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-instrument-serif", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Precall: bonded soccer calls on Solana",
-  description: "A desk bonds USDC behind each pre-match call. Unlock it before kickoff; if the call is wrong, the bond pays you back.",
+  title: "Precall: soccer picks with the analyst's money on the line",
+  description: "An AI analyst stakes 20 USDC on every pick before kickoff. Unlock a pick for 1 USDC; if it's wrong, the stake pays you back. Solana devnet.",
 };
-
-const NAV = [
-  ["/", "Today"],
-  ["/desks", "Desks"],
-  ["/my-calls", "My calls"],
-  ["/traction", "Traction"],
-  ["/how-it-works", "How it works"],
-] as const;
+export const viewport: Viewport = { themeColor: "#f6f4ee", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen">
+    <html lang="en" className={`${inter.variable} ${serif.variable} ${mono.variable}`}>
+      <body className="min-h-screen antialiased">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
+          Skip to content
+        </a>
         <Providers>
-          <header className="border-b border-line bg-card">
-            <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-              <Link href="/" className="text-lg font-semibold tracking-tight">
-                Precall <span className="text-xs font-normal text-muted">devnet</span>
+          <p className="border-b border-line bg-stake-soft px-4 py-1.5 text-center text-xs text-ink">
+            Devnet demo: test money only.
+          </p>
+          <header className="border-b border-line bg-surface">
+            <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2">
+              <Link href="/" className="mr-auto text-lg font-semibold tracking-tight sm:mr-0">
+                Precall
               </Link>
-              <nav aria-label="Main" className="flex flex-wrap gap-4 text-sm">
-                {NAV.map(([href, label]) => (
-                  <Link key={href} href={href} className="text-muted hover:text-ink">
-                    {label}
-                  </Link>
-                ))}
-              </nav>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                <TestFunds />
-                <WalletButton />
+              <div className="order-3 w-full sm:order-none sm:w-auto sm:flex-1">
+                <Nav />
               </div>
+              <WalletButton />
             </div>
           </header>
-          <main className="mx-auto max-w-[1100px] px-4 py-6">{children}</main>
-          <footer className="mx-auto max-w-[1100px] px-4 pb-10 text-xs text-muted">Solana devnet · test USDC only · picks are hash-committed on chain before kickoff.</footer>
+          <main id="main" className="mx-auto max-w-[1120px] px-4 py-6 sm:py-10">
+            {children}
+          </main>
+          <footer className="mx-auto max-w-[1120px] border-t border-line px-4 py-8 text-xs text-muted">
+            <p>
+              Precall on Solana devnet. Picks are locked on chain before kickoff; markets priced by pm-AMM. <Link className="underline" href="/status">System status</Link> · <a className="underline" href="https://github.com/unifyWeb3/precall-solana">Source</a>
+            </p>
+          </footer>
         </Providers>
       </body>
     </html>
