@@ -1,3 +1,4 @@
 .vercel
 .env*
 lib/wallet-lists.generated.json
+lib/passed.generated.json

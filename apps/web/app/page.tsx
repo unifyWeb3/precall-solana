@@ -7,6 +7,8 @@ import { phase } from "@/lib/status";
 import { isPractice } from "@/lib/labels";
 import { CASE_STUDY } from "@/lib/caseStudy";
 import { explorerTx } from "@/lib/config";
+import { passedOn } from "@/lib/server/passed";
+import { PassedOn } from "@/components/PassedOn";
 
 export const revalidate = 30;
 
@@ -120,6 +122,14 @@ export default async function Home() {
           <ul className="grid gap-4 md:grid-cols-2">{done.map((c) => <PickCard key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
         </section>
       )}
+
+      <section aria-labelledby="passed-h">
+        <h2 id="passed-h" className="text-xl font-semibold">
+          Passed on
+        </h2>
+        <p className="mb-4 mt-1 text-sm text-muted">Matches the analysts studied and chose not to pick, because a <Term k="checks">quality check</Term> failed. Shown only after kickoff. Passing costs nothing and keeps the record honest.</p>
+        <PassedOn items={passedOn(now * 1000)} limit={6} />
+      </section>
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { Chip } from "@/components/Chip";
 import { Term } from "@/components/Term";
 import { LocalTime } from "@/components/Countdown";
 import { statusText } from "@/lib/status";
+import { passedOn } from "@/lib/server/passed";
+import { PassedOn } from "@/components/PassedOn";
 
 export const revalidate = 30;
 export const metadata = { title: "Analysts: Precall" };
@@ -14,6 +16,7 @@ export const metadata = { title: "Analysts: Precall" };
 export default async function Analysts() {
   const [desks, calls] = await Promise.all([listDesks(), listCalls()]);
   const now = Math.floor(Date.now() / 1000);
+  const passed = passedOn(now * 1000);
   return (
     <div className="space-y-8">
       <header className="max-w-3xl">
@@ -108,6 +111,10 @@ export default async function Analysts() {
                   })}
                 </ul>
               )}
+
+              <h3 className="mt-6 text-sm font-semibold">Passed on</h3>
+              <p className="mb-2 text-xs text-muted">Studied and not picked. Shown after kickoff.</p>
+              <PassedOn items={passed} desk={d.id === "sharp" ? "sharp" : "volume"} limit={8} />
             </section>
           );
         })}
