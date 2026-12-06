@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3100",
-    "build": "next build && node scripts/check-client-secrets.mjs",
+    "build": "node scripts/gen-wallet-lists.mjs && next build && node scripts/check-client-secrets.mjs",
     "start": "next start -p 3100",
     "lint": "tsc --noEmit"
   },

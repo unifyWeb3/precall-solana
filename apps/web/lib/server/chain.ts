@@ -80,7 +80,8 @@ function fromRecord(r: Any, key: string, deskId: string, deskName: string): Call
 }
 
 /** Every call of the live desks: open Call accounts merged with permanent CallRecords. */
-export async function listCalls(): Promise<CallView[]> {
+/** Live calls; with `all`, also rehearsal / test-market / practice calls (for traction bookkeeping). */
+export async function listCalls(opts: { all?: boolean } = {}): Promise<CallView[]> {
   const p = program();
   const out = new Map<string, CallView>();
   const pm = PmAmmClient.readOnly(connection(), PM_AMM_PROGRAM_ID, USDC_MINT);
@@ -127,7 +128,7 @@ export async function listCalls(): Promise<CallView[]> {
       v.label = "Match";
     }
   }
-  return [...out.values()].filter((v) => !/^REHEARSAL|TEST MARKET/i.test(v.label)).sort((a, b) => a.lockTs - b.lockTs);
+  return [...out.values()].filter((v) => opts.all || !/^REHEARSAL|TEST MARKET|^Practice/i.test(v.label)).sort((a, b) => a.lockTs - b.lockTs);
 }
 
 export async function getCall(id: string): Promise<CallView | null> {
