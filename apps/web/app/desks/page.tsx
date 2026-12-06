@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listCalls, listDesks } from "@/lib/server/chain";
-import { fmtUsdc, versusLine } from "@/lib/score";
+import { brier, fmtUsdc, versusLine } from "@/lib/score";
 
 export const revalidate = 30;
 
@@ -47,31 +47,44 @@ export default async function Desks() {
                   {fmtUsdc(d.totalBonded)} / {fmtUsdc(d.totalSlashed)}
                 </dd>
               </dl>
-              {settled.length > 0 && (
+              {mine.length > 0 && (
                 <table className="num mt-4 w-full text-left text-sm">
-                  <caption className="sr-only">{d.name} settled calls</caption>
+                  <caption className="sr-only">{d.name}: every call against the market line</caption>
                   <thead className="text-xs text-muted">
                     <tr>
                       <th className="py-1 font-normal">Match</th>
                       <th className="font-normal">Result</th>
-                      <th className="font-normal">Conf.</th>
-                      <th className="font-normal">Market at publish</th>
+                      <th className="font-normal">Desk</th>
+                      <th className="font-normal">Market</th>
+                      <th className="font-normal">Brier desk / mkt</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {settled.map((c) => (
-                      <tr key={c.call} className="border-t border-line">
-                        <td className="py-1">
-                          <Link href={`/call/${c.call}`} className="underline">{c.label}</Link>
-                        </td>
-                        <td>{c.result === "win" ? "✓ Win" : c.result === "loss" ? "✕ Loss" : c.result === "void" ? "Void" : "No reveal"}</td>
-                        <td>{pct(c.confidenceBps / 10_000, 0)}%</td>
-                        <td>{c.line && c.revealedOutcome !== null ? `${pct(c.line[c.revealedOutcome]!, 1)}%` : "–"}</td>
-                      </tr>
-                    ))}
+                    {mine
+                      .slice()
+                      .sort((x, y) => y.lockTs - x.lockTs)
+                      .map((c) => {
+                        const pick = c.revealedOutcome;
+                        const mkt = c.line && pick !== null ? c.line[pick]! : null;
+                        const settledHit = c.result !== "none" && c.resolvedOutcome !== null && c.resolvedOutcome <= 2 && pick !== null ? pick === c.resolvedOutcome : null;
+                        return (
+                          <tr key={c.call} className="border-t border-line align-top">
+                            <td className="py-1 pr-2">
+                              <Link href={`/call/${c.call}`} className="underline">
+                                {c.label}
+                              </Link>
+                            </td>
+                            <td>{c.result === "win" ? "✓ Win" : c.result === "loss" ? "✕ Loss" : c.result === "void" ? "Void" : c.result === "noReveal" ? "✕ No reveal" : "Open"}</td>
+                            <td>{pct(c.confidenceBps / 10_000, 0)}%</td>
+                            <td>{mkt === null ? <span className="text-muted">after reveal</span> : `${pct(mkt, 1)}%`}</td>
+                            <td>{settledHit === null || mkt === null ? "–" : `${brier(c.confidenceBps / 10_000, settledHit).toFixed(3)} / ${brier(mkt, settledHit).toFixed(3)}`}</td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               )}
+              <p className="mt-2 text-xs text-muted">Desk = its confidence in its pick; Market = the pm-AMM price of that same pick when the call was published (from the on-chain record). Picks stay hidden until the desk reveals them after kickoff.</p>
             </section>
           );
         })}
