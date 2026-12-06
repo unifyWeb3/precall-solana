@@ -20,9 +20,7 @@ export const ALL_DESKS = [...DESKS, PRACTICE_DESK] as const;
 /** pm-AMM market authority for our groups (the resolver key). */
 export const RESOLVER = new PublicKey("4QkKeqYQi2Ct728CSb67XdJMTYE1WFYDPYwvFNgiWvZW");
 
-export const OUTCOMES = ["Home", "Draw", "Away"] as const;
-export const explorerTx = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
-export const explorerAccount = (a: string) => `https://solscan.io/account/${a}?cluster=devnet`;
+export { OUTCOMES, explorerTx, explorerAccount } from "./plain";
 
 export const pda = (seeds: (Uint8Array | Buffer)[], program = PRECALL_PROGRAM_ID) => PublicKey.findProgramAddressSync(seeds, program)[0];
 const enc = (s: string) => new TextEncoder().encode(s);

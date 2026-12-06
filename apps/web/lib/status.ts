@@ -1,6 +1,6 @@
 // Call status in words (never color alone). Shared by server and client.
 import type { CallView } from "./server/chain";
-import { OUTCOMES } from "./config";
+import { OUTCOMES } from "./plain";
 
 export const WITHDRAW_AFTER_LOCK_SECS = 15 * 60;
 export type Phase = "open" | "locked" | "closed" | "revealed" | "settled";

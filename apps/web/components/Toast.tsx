@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useState } from "react";
-import { explorerTx } from "@/lib/config";
+import { explorerTx } from "@/lib/plain";
 import { Icon } from "./Icon";
 
 type Toast = { id: number; tone: "ok" | "error" | "info"; text: string; sig?: string };
