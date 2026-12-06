@@ -161,7 +161,7 @@ function MyCallsInner() {
                     <Link href={`/call/${c.call}`} className="font-semibold underline">
                       {c.label}
                     </Link>
-                    <span className="block text-sm text-muted">{c.result === "none" ? s.detail : o.note}</span>
+                    <span className="block text-sm text-muted">{c.result !== "none" ? o.note : isPractice(c.label) ? "Practice pick. Claiming the practice result needs our worker; it runs on a laptop, so it can take a few minutes." : s.detail}</span>
                   </span>
                   {sig ? (
                     <a className="inline-flex items-center gap-1 text-sm text-pitch underline" href={explorerTx(sig)} target="_blank" rel="noreferrer">

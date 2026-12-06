@@ -17,6 +17,8 @@ import { WalletButton } from "./WalletButton";
 import { useTestFunds } from "./TestFunds";
 import { useToast } from "./Toast";
 import { Icon } from "./Icon";
+import { LocalTime } from "./Countdown";
+import { isPractice } from "@/lib/labels";
 import { Term } from "./Term";
 
 interface Pick {
@@ -374,6 +376,15 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
         <p role="alert" className="mt-4 flex gap-2 rounded-[var(--radius-control)] border border-loss/40 bg-loss-soft p-3 text-sm text-loss">
           <Icon name="x" className="mt-0.5 h-4 w-4" />
           {err}
+        </p>
+      )}
+
+      {isPractice(c.label) && (
+        <p className="mt-4 flex gap-2 border-t border-line pt-3 text-xs text-muted">
+          <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Claiming the practice result needs our worker; it runs on a laptop, so it can take a few minutes. The practice result is recorded after trading on this pick ends (<LocalTime ts={marketEnd} />).
+          </span>
         </p>
       )}
     </section>
