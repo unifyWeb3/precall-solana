@@ -3,7 +3,7 @@
 // postponed/abandoned by both = cancel (leg 255 -> Void).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decide, espnState, footballDataState, legFromScore, sameTeam, SECOND_SOURCE_GRACE_SECS, type Reading } from "../src/results/sources.ts";
+import { decide, espnState, footballDataState, legFromScore, liveScoreFind, liveScoreState, lsIso, sameTeam, SECOND_SOURCE_GRACE_SECS, type Reading } from "../src/results/sources.ts";
 import { backoffSecs } from "../src/crank/settle.ts";
 
 const kickoffTs = 1_800_000_000;
@@ -47,4 +47,23 @@ test("source status mapping and team matching", () => {
 });
 test("crank backoff 1, 2, 4 ... capped at 15 min", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(backoffSecs), [60, 120, 240, 480, 900, 900]);
+});
+
+test("LiveScore: only FT is final; finds the fixture by teams and kickoff, not by another match", () => {
+  assert.equal(liveScoreState("FT"), "final");
+  assert.equal(liveScoreState("AET"), "unknown"); // never final in a league
+  assert.equal(liveScoreState("Postp."), "postponed");
+  assert.equal(liveScoreState("Canc."), "cancelled");
+  assert.equal(liveScoreState("Abd."), "abandoned");
+  assert.equal(liveScoreState("NS"), "scheduled");
+  assert.equal(liveScoreState("67'"), "live");
+  assert.equal(liveScoreState("HT"), "live");
+  assert.equal(lsIso(20261205140000), "2026-12-05T14:00:00Z");
+  const body = { Stages: [{ Events: [
+    { Eid: "1", Eps: "FT", Esd: 20261205170000, Tr1: "4", Tr2: "4", T1: [{ Nm: "Frosinone" }], T2: [{ Nm: "Inter" }] },
+    { Eid: "2", Eps: "FT", Esd: 20261205140000, Tr1: "2", Tr2: "0", T1: [{ Nm: "Monza" }], T2: [{ Nm: "Como 1907" }] },
+  ] }] };
+  const f = { league: "ita.1", eventId: "x", home: "Monza", away: "Como", kickoff: "2026-12-05T14:00Z" };
+  assert.equal(liveScoreFind(f, body)?.Eid, "2");
+  assert.equal(liveScoreFind({ ...f, kickoff: "2026-12-06T14:00Z" }, body), null); // a day off: not this fixture
 });

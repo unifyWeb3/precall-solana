@@ -7,11 +7,14 @@
 //      -- research/DOSSIER.md section H. Anonymous requests return no matches, so it needs the key.
 //   3. OpenLigaDB (api.openligadb.de, keyless, community-run, Bundesliga only): the second source
 //      for ger.1 matches when no football-data key is set.
+//   4. LiveScore public app API (prod-public-api.livescore.com, keyless, unofficial; one request per
+//      UTC date covers every league): the second source for other leagues when no football-data key
+//      is set. Probed 2026-12-06 against 19 finished Dec 5 matches in five leagues: scores matched ESPN.
 import crypto from "node:crypto";
 
 export type MatchState = "scheduled" | "live" | "final" | "postponed" | "cancelled" | "abandoned" | "suspended" | "unknown";
 export interface Reading {
-  source: "espn" | "football-data" | "openligadb";
+  source: "espn" | "football-data" | "openligadb" | "livescore";
   url: string;
   sha256: string;
   fetchedAt: string;
@@ -133,11 +136,45 @@ export async function openLigaDbReading(f: FixtureRef): Promise<Reading | null> 
   return { source: "openligadb", url, sha256: sha(text), fetchedAt: new Date().toISOString(), state, home: end?.pointsTeam1 ?? null, away: end?.pointsTeam2 ?? null, names: [m.team1.teamName, m.team2.teamName], detail: m.matchIsFinished ? "matchIsFinished" : "not finished" };
 }
 
-/** The independent second source for this fixture: football-data.org if keyed, else OpenLigaDB (ger.1). */
-export async function secondReading(f: FixtureRef): Promise<Reading | null> {
-  return (await footballDataReading(f)) ?? (await openLigaDbReading(f));
+// ---- LiveScore (all leagues, keyless) ----
+export function liveScoreState(eps: string): MatchState {
+  const e = eps.trim();
+  if (e === "FT") return "final"; // league matches: 90 min + stoppage (AET / AP never happen in a league)
+  if (/^Postp/i.test(e)) return "postponed";
+  if (/^Canc/i.test(e)) return "cancelled";
+  if (/^Abd|^Aband/i.test(e)) return "abandoned";
+  if (/^Susp|^Int/i.test(e)) return "suspended";
+  if (e === "NS" || e === "") return "scheduled";
+  if (/^\d+'|^\d+\+\d+'|^HT$|^Live/i.test(e)) return "live";
+  return "unknown"; // AET, AP, anything new: never treated as final
 }
-export const hasSecondSource = (f: FixtureRef) => Boolean((process.env.FOOTBALL_DATA_API_KEY && FD_COMP[f.league]) || f.league === "ger.1");
+interface LsEvent { Eid: string; Eps: string; Esd: number | string; Tr1?: string; Tr2?: string; T1: { Nm: string }[]; T2: { Nm: string }[] }
+/** LiveScore start "20261205123000" (UTC with the /0 offset path) -> ISO. */
+export const lsIso = (esd: number | string) => {
+  const s = String(esd);
+  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(8, 10)}:${s.slice(10, 12)}:00Z`;
+};
+export function liveScoreFind(f: FixtureRef, body: { Stages?: { Events?: LsEvent[] }[] }): LsEvent | null {
+  for (const st of body.Stages ?? []) for (const e of st.Events ?? []) if (isFixture(f, lsIso(e.Esd), e.T1?.[0]?.Nm ?? "", e.T2?.[0]?.Nm ?? "")) return e;
+  return null;
+}
+export async function liveScoreReading(f: FixtureRef): Promise<Reading | null> {
+  const day = new Date(f.kickoff).toISOString().slice(0, 10).replace(/-/g, "");
+  const url = `https://prod-public-api.livescore.com/v1/api/app/date/soccer/${day}/0?MD=1`;
+  const { status, text } = await getText(url, { "user-agent": "Mozilla/5.0" });
+  if (status !== 200) throw new Error(`LiveScore HTTP ${status}`);
+  const e = liveScoreFind(f, JSON.parse(text));
+  const base = { source: "livescore" as const, url, sha256: sha(text), fetchedAt: new Date().toISOString() };
+  if (!e) return { ...base, state: "unknown", home: null, away: null, detail: "fixture not found in response" };
+  const n = (x: string | undefined) => (x === undefined || x === "" ? null : Number(x));
+  return { ...base, state: liveScoreState(e.Eps ?? ""), home: n(e.Tr1), away: n(e.Tr2), names: [e.T1[0]!.Nm, e.T2[0]!.Nm], detail: `Eps ${e.Eps} Eid ${e.Eid}` };
+}
+
+/** The independent second source: football-data.org if keyed, else OpenLigaDB (ger.1), else LiveScore. */
+export async function secondReading(f: FixtureRef): Promise<Reading | null> {
+  return (await footballDataReading(f)) ?? (await openLigaDbReading(f)) ?? (await liveScoreReading(f));
+}
+export const hasSecondSource = (_f: FixtureRef) => true; // LiveScore covers every league we publish on
 
 // ---- decision ----
 export type Decision =
