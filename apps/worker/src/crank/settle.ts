@@ -152,10 +152,8 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
       out.push(`${g.label}: waiting for ${unrevealed} reveal(s)`);
       continue;
     }
-    if (ctx.now < endTs) {
-      out.push(`${g.label}: market open until ${new Date(endTs * 1000).toISOString().slice(11, 16)}Z (pm-AMM resolves after end)`);
-      continue;
-    }
+    // Results are polled from kickoff + 105 min (so a disagreement or a missing source shows early);
+    // the resolve tx itself waits for the market end, the earliest pm-AMM accepts it.
     if (s.nextTryAt && ctx.now < s.nextTryAt) continue; // results: every 5 min
     s.nextTryAt = ctx.now + RESULT_RETRY_SECS;
     let espn: Reading | null = null;
@@ -184,6 +182,11 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
       s.criticalSince ??= ctx.now;
       await ctx.critical(`resolve:${g.group}`, `${g.kind === "rehearsal" ? "REHEARSAL " : ""}${g.label} (group ${g.group}) NOT resolved: ${s.lastDecision}. Retrying every 5 min.`);
       out.push(`${g.label}: CRITICAL ${d.reason}`);
+      continue;
+    }
+    if (ctx.now < endTs) {
+      out.push(`${g.label}: ${s.lastDecision}; resolve tx after the market end ${new Date(endTs * 1000).toISOString().slice(11, 16)}Z`);
+      s.nextTryAt = Math.min(s.nextTryAt!, endTs); // first resolve attempt right at the end
       continue;
     }
     // resolve or cancel
