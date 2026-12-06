@@ -1,31 +1,49 @@
-// "Get test funds" (devnet only): 1000 mUSDC from the pm-AMM devnet faucet plus a 0.03 SOL drip
-// from the dedicated web-faucet key (WEB_FAUCET_SECRET, server-only; holds about 1 devnet SOL and
-// is used for nothing else). SOL goes once per wallet per 24 h, only to wallets under 0.02 SOL.
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+// "Get test funds" (devnet only): 1000 mUSDC from the pm-AMM devnet faucet plus a SOL drip from
+// the dedicated web-faucet key (WEB_FAUCET_SECRET, server-only, used for nothing else).
+//
+// Drain limits (user rule, 2026-12-06), all enforced from chain so they hold across serverless
+// instances and restarts. Every drip carries a memo "precall-faucet w=<wallet> ip=<hmac>", where
+// <hmac> is a keyed hash of the caller's IP (the raw IP is never stored or logged). Before sending,
+// the route reads the faucet wallet's recent signatures (their memos come back with them) and refuses:
+//   - a wallet that already got SOL in the last 24 h          (PER_WALLET_PER_DAY = 1)
+//   - an IP that already got SOL PER_IP_PER_DAY times in 24 h  (2)
+//   - when the faucet already sent GLOBAL_PER_DAY drips in 24 h (25 -> at most 0.5 SOL a day)
+//   - a wallet that already holds >= MIN_HAVE SOL
+// The faucet wallet itself is kept at most FAUCET_CAP_SOL (0.5) by the worker's top-up, so a total
+// failure of these checks loses at most that.
+import crypto from "node:crypto";
+import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { connection } from "@/lib/server/chain";
 
 export const dynamic = "force-dynamic";
-const DRIP = 0.03 * LAMPORTS_PER_SOL;
-const MIN_HAVE = 0.02 * LAMPORTS_PER_SOL;
+const DRIP_SOL = 0.02; // ~13 worst-case tester transactions (a tail that opens 2 token accounts ~0.0015 SOL)
+const DRIP = Math.round(DRIP_SOL * LAMPORTS_PER_SOL);
+const MIN_HAVE = Math.round(0.01 * LAMPORTS_PER_SOL);
+const PER_WALLET_PER_DAY = 1;
+const PER_IP_PER_DAY = 2;
+const GLOBAL_PER_DAY = 25;
 const DAY = 24 * 3600;
-const recentIps = new Map<string, number>(); // best effort per instance
+const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+const burst = new Map<string, number>(); // per instance: one request per IP every 20 s
 
 function faucetKey(): Keypair | null {
   const s = process.env.WEB_FAUCET_SECRET;
   if (!s) return null;
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(s) as number[]));
 }
+const ipTag = (ip: string, secret: string) => crypto.createHmac("sha256", crypto.createHash("sha256").update(`faucet-ip|${secret}`).digest()).update(ip).digest("hex").slice(0, 16);
 
-async function droppedRecently(conn: Connection, wallet: PublicKey, from: PublicKey): Promise<boolean> {
-  const sigs = await conn.getSignaturesForAddress(wallet, { limit: 25 }, "confirmed");
+/** Recent drips from the faucet wallet's own signature list (memos included, no extra fetches). */
+async function recentDrips(from: PublicKey): Promise<{ wallet: string; ip: string }[]> {
   const now = Math.floor(Date.now() / 1000);
+  const sigs = await connection().getSignaturesForAddress(from, { limit: 200 }, "confirmed");
+  const out: { wallet: string; ip: string }[] = [];
   for (const s of sigs) {
-    if (!s.blockTime || now - s.blockTime > DAY) continue;
-    const tx = await conn.getTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
-    const keys = tx?.transaction.message.getAccountKeys().staticAccountKeys ?? [];
-    if (keys[0]?.equals(from)) return true;
+    if (s.err || !s.memo || !s.blockTime || now - s.blockTime > DAY) continue;
+    const m = /precall-faucet w=(\w+) ip=(\w+)/.exec(s.memo);
+    if (m) out.push({ wallet: m[1]!, ip: m[2]! });
   }
-  return false;
+  return out;
 }
 
 export async function POST(req: Request) {
@@ -35,16 +53,16 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "bad wallet" }, { status: 400 });
   }
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
-  const last = recentIps.get(ip) ?? 0;
-  if (Date.now() - last < 20_000) return Response.json({ error: "one request every 20 s" }, { status: 429 });
-  recentIps.set(ip, Date.now());
+  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  if (Date.now() - (burst.get(ip) ?? 0) < 20_000) return Response.json({ error: "one request every 20 s" }, { status: 429, headers: { "cache-control": "no-store" } });
+  burst.set(ip, Date.now());
   const conn = connection();
+  const w = wallet.toBase58();
   const out: { usdc?: { amount?: number; signature?: string; error?: string }; sol?: { amount?: number; signature?: string; skipped?: string } } = {};
 
-  // mUSDC from the pm-AMM faucet (it rate-limits per wallet per hour itself).
+  // mUSDC from the pm-AMM faucet (it applies its own per-wallet limit).
   try {
-    const r = await fetch(process.env.PM_AMM_FAUCET_URL!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: wallet.toBase58() }), signal: AbortSignal.timeout(30_000) });
+    const r = await fetch(process.env.PM_AMM_FAUCET_URL!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w }), signal: AbortSignal.timeout(30_000) });
     const j = (await r.json().catch(() => ({}))) as { amount?: number; signature?: string; error?: string; message?: string };
     out.usdc = r.ok ? { amount: j.amount, signature: j.signature } : { error: j.error ?? j.message ?? `faucet HTTP ${r.status}` };
   } catch (e) {
@@ -55,19 +73,25 @@ export async function POST(req: Request) {
   const kp = faucetKey();
   if (!kp) out.sol = { skipped: "SOL drip not configured" };
   else {
-    const have = await conn.getBalance(wallet, "confirmed");
+    const tag = ipTag(ip, process.env.WEB_FAUCET_SECRET!);
+    const [have, faucetBal, drips] = await Promise.all([conn.getBalance(wallet, "confirmed"), conn.getBalance(kp.publicKey, "confirmed"), recentDrips(kp.publicKey)]);
     if (have >= MIN_HAVE) out.sol = { skipped: `wallet already has ${(have / LAMPORTS_PER_SOL).toFixed(3)} SOL` };
-    else if (await droppedRecently(conn, wallet, kp.publicKey)) out.sol = { skipped: "already sent SOL to this wallet in the last 24 h" };
-    else if ((await conn.getBalance(kp.publicKey, "confirmed")) < DRIP + 0.05 * LAMPORTS_PER_SOL) out.sol = { skipped: "site SOL faucet is empty; tell the team" };
+    else if (drips.filter((d) => d.wallet === w).length >= PER_WALLET_PER_DAY) out.sol = { skipped: "this wallet already got test SOL in the last 24 h" };
+    else if (drips.filter((d) => d.ip === tag).length >= PER_IP_PER_DAY) out.sol = { skipped: `this network already got test SOL ${PER_IP_PER_DAY} times in the last 24 h` };
+    else if (drips.length >= GLOBAL_PER_DAY) out.sol = { skipped: "the site's daily SOL budget is used up; try again tomorrow" };
+    else if (faucetBal < DRIP + 0.01 * LAMPORTS_PER_SOL) out.sol = { skipped: "site SOL faucet is empty; tell the team" };
     else {
       const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
-      const tx = new Transaction({ feePayer: kp.publicKey, blockhash, lastValidBlockHeight }).add(SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: wallet, lamports: DRIP }));
+      const tx = new Transaction({ feePayer: kp.publicKey, blockhash, lastValidBlockHeight }).add(
+        SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: wallet, lamports: DRIP }),
+        new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: kp.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(`precall-faucet w=${w} ip=${tag}`) }),
+      );
       tx.sign(kp);
       const sig = await conn.sendRawTransaction(tx.serialize());
-      await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      out.sol = { amount: DRIP / LAMPORTS_PER_SOL, signature: sig };
+      const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+      out.sol = res.value.err ? { skipped: `SOL transfer failed: ${JSON.stringify(res.value.err)}` } : { amount: DRIP / LAMPORTS_PER_SOL, signature: sig };
     }
   }
-  console.log(`faucet wallet=${wallet.toBase58()} usdc=${out.usdc?.signature ? "ok" : "no"} sol=${out.sol?.signature ? "ok" : "no"}`);
+  console.log(`faucet wallet=${w} usdc=${out.usdc?.signature ? "ok" : "no"} sol=${out.sol?.signature ? "ok" : (out.sol?.skipped ?? "no")}`);
   return Response.json(out, { headers: { "cache-control": "no-store" } });
 }

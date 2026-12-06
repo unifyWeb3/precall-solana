@@ -13,7 +13,7 @@ import { DESK_GATES } from "../council/gates.config.ts";
 import { sweep } from "../jobs/sweep.ts";
 import { demoUnlocks, resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
 import { overdueWithdrawals, withdrawGroup } from "../crank/withdraw.ts";
-import { backfillViews, topUpDesks } from "../crank/view.ts";
+import { backfillViews, topUpDesks, topUpWebFaucet } from "../crank/view.ts";
 import { loadRegistry } from "../results/registry.ts";
 import type { KeyName } from "../../../../scripts/keys.ts";
 import { publishJob } from "../jobs/publish.ts";
@@ -129,29 +129,6 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return out.length ? out.join("; ") : "no market due";
   });
 
-  // 4) Demo-user unlocks every call before lock (the Loss path then shows an unlocker refund).
-  await job("demo-unlock", async () => {
-    const r = await demoUnlocks(ctx("demo-user unlock before lock"), groups);
-    return r.length ? r.join("; ") : "nothing to unlock";
-  });
-
-  // Desks that sign for real or rehearsal calls (rent payers for backup + web view copies).
-  const deskKeys = [...new Set<KeyName>([...Object.values(DESK_GATES).map((d) => d.key as KeyName), ...groups.flatMap((g) => g.calls.map((c) => c.deskKey))])];
-
-  // 4b) Desk SOL: top up below 1.1 SOL to 1.5 from upgrade-authority (never below 1 SOL itself).
-  await job("desk-sol", async () => {
-    const c = ctx("desk SOL top-up");
-    const r = await topUpDesks({ connection, deskKeys: Object.values(DESK_GATES).map((d) => d.key as KeyName), beforeSend: c.beforeSend, tx: c.tx, critical: c.critical });
-    return r.length ? r.join("; ") : "desks >= 1.1 SOL";
-  });
-
-  // 4c) Web view copy (WEB_VIEW_KEY) for every open call that lacks one (backfill included).
-  await job("view-copy", async () => {
-    const c = ctx("web view copy of the reveal secret");
-    const r = await backfillViews({ connection, deskKeys, beforeSend: c.beforeSend, tx: c.tx });
-    return `${r.backfilled.length} written${r.backfilled.length ? ` (${r.backfilled.map((x) => x.slice(0, 8)).join(", ")})` : ""}${r.skipped.length ? `; skipped ${r.skipped.join(", ")}` : ""}`;
-  });
-
   // 5) Reveal (after the withdraw is confirmed on chain): real desks + every call in the run records.
   await job("reveal", async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -172,7 +149,7 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return out.length ? out.join("; ") : "nothing due";
   });
 
-  // 6) Resolve from two result sources (ESPN + football-data.org / OpenLigaDB), every 5 min.
+  // 6) Resolve from two result sources (ESPN + football-data.org / OpenLigaDB / LiveScore), every 5 min.
   await job("resolve", async () => {
     const r = await resolveGroups(ctx("resolution from two result sources"), groups);
     return r.length ? r.join("; ") : "nothing to resolve";
@@ -182,6 +159,36 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
   await job("settle", async () => {
     const r = await settleCalls(ctx("settlement crank"), groups);
     return r.length ? r.join("; ") : "nothing to settle";
+  });
+
+  // 7b) After the time-critical chain work (wake order: withdraw -> reveal -> resolve/settle):
+  //     demo-user unlocks every call before lock (the Loss path then shows an unlocker refund).
+  await job("demo-unlock", async () => {
+    const r = await demoUnlocks(ctx("demo-user unlock before lock"), groups);
+    return r.length ? r.join("; ") : "nothing to unlock";
+  });
+
+  // Desks that sign for real or rehearsal calls (rent payers for backup + web view copies).
+  const deskKeys = [...new Set<KeyName>([...Object.values(DESK_GATES).map((d) => d.key as KeyName), ...groups.flatMap((g) => g.calls.map((c) => c.deskKey))])];
+
+  // 7c) Desk SOL: top up below 1.1 SOL to 1.5 from upgrade-authority (never below 1 SOL itself).
+  await job("desk-sol", async () => {
+    const c = ctx("desk SOL top-up");
+    const r = await topUpDesks({ connection, deskKeys: Object.values(DESK_GATES).map((d) => d.key as KeyName), beforeSend: c.beforeSend, tx: c.tx, critical: c.critical });
+    return r.length ? r.join("; ") : "desks >= 1.1 SOL";
+  });
+
+  // 7d) Web-faucet SOL: refill to the 0.5 SOL cap only when below 0.15 (drain bound).
+  await job("faucet-sol", async () => {
+    const c = ctx("web-faucet SOL refill");
+    return topUpWebFaucet({ connection, beforeSend: c.beforeSend, tx: c.tx, critical: c.critical });
+  });
+
+  // 7e) Web view copy (WEB_VIEW_KEY) for every open call that lacks one (backfill included).
+  await job("view-copy", async () => {
+    const c = ctx("web view copy of the reveal secret");
+    const r = await backfillViews({ connection, deskKeys, beforeSend: c.beforeSend, tx: c.tx });
+    return `${r.backfilled.length} written${r.backfilled.length ? ` (${r.backfilled.map((x) => x.slice(0, 8)).join(", ")})` : ""}${r.skipped.length ? `; skipped ${r.skipped.join(", ")}` : ""}`;
   });
 
   // 8) Reveal watchdog -> STATUS.md (every tick) + Telegram.

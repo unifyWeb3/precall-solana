@@ -61,4 +61,26 @@ export async function topUpDesks(opts: { connection: Connection; deskKeys: KeyNa
   return out;
 }
 
+/** Web faucet SOL is capped (user rule, 2026-12-06): refilled to CAP from upgrade-authority only when
+ *  below LOW, so a drain of the site faucet loses at most CAP; upgrade-authority never below 1 SOL. */
+export const FAUCET_SOL = { low: 0.15e9, cap: 0.5e9 };
+export async function topUpWebFaucet(opts: { connection: Connection; beforeSend: () => void; tx: (what: string, sig: string) => void; critical: (key: string, msg: string) => Promise<void> }): Promise<string> {
+  const { connection } = opts;
+  const pk = loadKey("web-faucet").publicKey;
+  const bal = await connection.getBalance(pk, "confirmed");
+  if (bal >= FAUCET_SOL.low) return `web-faucet ${(bal / 1e9).toFixed(3)} SOL (cap ${FAUCET_SOL.cap / 1e9})`;
+  const ua = loadKey("upgrade-authority");
+  const need = FAUCET_SOL.cap - bal;
+  const uaBal = await connection.getBalance(ua.publicKey, "confirmed");
+  if (uaBal - need - 10_000 < DESK_SOL.upgradeAuthorityFloor) {
+    await opts.critical("sol:web-faucet", `web-faucet has ${(bal / 1e9).toFixed(3)} SOL and upgrade-authority ${(uaBal / 1e9).toFixed(3)} SOL: refilling would take upgrade-authority below 1 SOL. Send devnet SOL to ${ua.publicKey.toBase58()}.`);
+    return "CRITICAL web-faucet low, upgrade-authority too low to refill";
+  }
+  opts.beforeSend();
+  const sig = await connection.sendTransaction(new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: pk, lamports: need })), [ua]);
+  await connection.confirmTransaction(sig, "confirmed");
+  opts.tx(`refill web-faucet ${(need / 1e9).toFixed(3)} SOL from upgrade-authority to the ${FAUCET_SOL.cap / 1e9} SOL cap (had ${(bal / 1e9).toFixed(3)})`, sig);
+  return `web-faucet +${(need / 1e9).toFixed(3)} SOL`;
+}
+
 export { PublicKey };
