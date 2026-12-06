@@ -155,7 +155,9 @@ export async function getMarket(group: string): Promise<MarketView | null> {
   const legs: PublicKey[] = g.legs.slice(0, g.legCount);
   let prices: [number, number, number] | null = null;
   try {
-    prices = (await readLegPrices(connection(), USDC_MINT, legs)).map((l) => l.price) as [number, number, number];
+    const ps = (await readLegPrices(connection(), USDC_MINT, legs)).map((l) => l.price);
+    // With liquidity withdrawn the curve has no price: report none rather than NaN.
+    prices = ps.length === 3 && ps.every((x) => Number.isFinite(x)) ? (ps as [number, number, number]) : null;
   } catch {
     prices = null;
   }

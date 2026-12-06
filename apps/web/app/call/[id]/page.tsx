@@ -110,10 +110,10 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
               </tr>
               <tr className="border-t border-line">
                 <th scope="row" className="py-1 font-normal text-muted">
-                  Now
+                  {m?.resolved ? "Final" : m?.prices ? "Now" : "Now (trading closed)"}
                 </th>
                 {OUTCOMES.map((o, i) => (
-                  <td key={o}>{m?.prices ? pct(m.prices[i]!) : "–"}</td>
+                  <td key={o}>{m?.resolved ? (m.winningLeg === i ? "100%" : "0%") : m?.prices ? pct(m.prices[i]!) : "–"}</td>
                 ))}
               </tr>
             </tbody>

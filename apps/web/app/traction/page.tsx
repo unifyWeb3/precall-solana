@@ -10,7 +10,7 @@ export default async function Traction() {
     ["Outside wallets that traded on our pm-AMM markets", String(t.trades.externalWallets), `${t.trades.external} trades`],
     ["Outside trading volume", `${usd(t.trades.externalVolumeUsdc)} USDC`, "test USDC paid in on buys and taken out on sells"],
     ["Swap fees from outside trades", `${usd(t.trades.externalFeesUsdc)} USDC`, "pm-AMM 2% fee: half to the pm-AMM DAO, half to the market creator"],
-    ["External wallets that unlocked a call", String(t.unlocks.externalWallets), `${t.unlocks.external} unlocks on open calls`],
+    ["Outside wallets that unlocked a call", String(t.unlocks.externalWallets), `${t.unlocks.external} unlocks, from transaction history`],
     ["Wallets funded by Get test funds", String(t.faucetWallets), "excludes our own test wallets"],
     ["Calls published / settled", `${t.calls} / ${t.settled}`, "live desks only; rehearsals are never counted"],
     ["House activity (not counted as users)", `${t.unlocks.house} unlocks, ${t.trades.house} trades, ${usd(t.trades.houseVolumeUsdc)} USDC`, "demo wallet unlocks every call so the refund path is always exercised"],

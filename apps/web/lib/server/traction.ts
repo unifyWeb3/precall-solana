@@ -22,22 +22,27 @@ export async function traction(): Promise<Traction> {
   const conn = connection();
   const calls = await listCalls();
   const p = program();
-  // Unlocks on open calls (Unlock accounts) + records' counts for closed calls (no wallet detail).
+  // Unlocks from transaction history (an Unlock account closes once claimed, the history stays):
+  // every successful tx on a call account that runs the Unlock instruction, by fee payer.
   const extWallets = new Set<string>();
   let house = 0;
   let external = 0;
-  for (const c of calls.filter((x) => !x.closed)) {
-    const us = await p.account.unlock.all([{ memcmp: { offset: 8, bytes: c.call } }]);
-    for (const u of us) {
-      const b = u.account.beneficiary.toBase58();
-      if (HOUSE_WALLETS.has(b)) house++;
-      else {
-        external++;
-        extWallets.add(b);
+  for (const c of calls) {
+    const sigs = (await conn.getSignaturesForAddress(new PublicKey(c.call), { limit: 200 }, "confirmed")).filter((s) => !s.err);
+    for (let i = 0; i < sigs.length; i += 50) {
+      const txs = await conn.getParsedTransactions(sigs.slice(i, i + 50).map((s) => s.signature), { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+      for (const tx of txs) {
+        if (!tx?.meta?.logMessages?.some((l) => l === "Program log: Instruction: Unlock")) continue;
+        const payer = tx.transaction.message.accountKeys.find((k) => k.signer)?.pubkey.toBase58();
+        if (!payer) continue;
+        if (HOUSE_WALLETS.has(payer)) house++;
+        else {
+          external++;
+          extWallets.add(payer);
+        }
       }
     }
   }
-  const closedUnlocks = calls.filter((x) => x.closed).reduce((a, c) => a + c.unlockCount, 0);
 
   // pm-AMM trades on our markets: every signed tx touching a leg, by signer; volume = signer's USDC out.
   const byTrader = new Map<string, { wallet: string; trades: number; volumeUsdc: number; feesUsdc: number; first: number; last: number }>();
@@ -60,7 +65,7 @@ export async function traction(): Promise<Traction> {
         for (const tx of txs) {
           if (!tx?.meta) continue;
           const logs = tx.meta.logMessages ?? [];
-          if (!logs.some((l) => /Instruction: Swap/i.test(l))) continue;
+          if (!logs.includes("Program log: Instruction: Swap")) continue;
           const signer = tx.transaction.message.accountKeys.find((k) => k.signer)?.pubkey.toBase58();
           if (!signer) continue;
           const usdc = USDC_MINT.toBase58();
@@ -100,7 +105,7 @@ export async function traction(): Promise<Traction> {
   return {
     calls: calls.length,
     settled: calls.filter((c) => c.result !== "none").length,
-    unlocks: { total: house + external + closedUnlocks, house, external, externalWallets: extWallets.size },
+    unlocks: { total: house + external, house, external, externalWallets: extWallets.size },
     trades: {
       external: traders.reduce((a, t) => a + t.trades, 0),
       externalWallets: traders.length,
