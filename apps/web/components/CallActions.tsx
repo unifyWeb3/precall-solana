@@ -1,14 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { AnchorProvider, Program } from "@anchor-lang/core";
+import { AnchorProvider } from "@anchor-lang/core";
 import { useAnchorWallet, useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { ComputeBudgetProgram, PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
-import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
-import idl from "@precall/sdk/idl/precall.json";
 import type { CallView } from "@/lib/server/chain";
-import { DESKS, OUTCOMES, PM_AMM_PROGRAM_ID, RESOLVER, U, USDC_MINT, configPda, deskPda, explorerTx, pickMessage, unlockPda, vaultPda } from "@/lib/config";
+import { DESKS, OUTCOMES, PM_AMM_PROGRAM_ID, U, USDC_MINT, deskPda, explorerTx, pickMessage, unlockPda } from "@/lib/config";
+import { claimUnlockerIxs, tailIxs, unlockIxs } from "@/lib/tx";
 import { edgePts } from "@/lib/score";
 import { WITHDRAW_AFTER_LOCK_SECS } from "@/lib/status";
 
@@ -76,17 +76,12 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
     }
   };
 
-  const program = () => new Program(idl as never, new AnchorProvider(connection, anchorWallet!, { commitment: "confirmed" }));
   const call = new PublicKey(c.call);
   const desk = deskPda(DESKS.find((d) => d.id === c.deskId)!.authority);
 
   const unlock = () =>
     run("Unlocking", async () => {
-      const ix = await (program().methods as never as { unlock: () => { accountsPartial: (a: object) => { instruction: () => Promise<TransactionInstruction> } } })
-        .unlock()
-        .accountsPartial({ payer: publicKey!, beneficiary: publicKey!, config: configPda(), desk, call, unlock: unlockPda(call, publicKey!), vault: vaultPda(call), usdcMint: USDC_MINT, payerToken: getAssociatedTokenAddressSync(USDC_MINT, publicKey!) })
-        .instruction();
-      await send(`Unlock (${c.unlockPrice / U} USDC)`, [ix]);
+      await send(`Unlock (${c.unlockPrice / U} USDC)`, await unlockIxs(connection, publicKey!, call, desk));
       await showPick();
     });
 
@@ -107,31 +102,20 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
       if (knownPick === null || knownPick === undefined) throw new Error("Unlock to see the pick first");
       const amt = Math.round(Number(amount) * U);
       if (!(amt >= U)) throw new Error("Enter at least 1 USDC");
-      const pm = PmAmmClient.fromProvider(new AnchorProvider(connection, anchorWallet!, { commitment: "confirmed" }), PM_AMM_PROGRAM_ID, USDC_MINT);
-      const leg = new PublicKey(legs[knownPick]!);
-      const ixs = [
-        ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
-        ...[pm.yesMint(leg), pm.noMint(leg)].map((m) => createAssociatedTokenAccountIdempotentInstruction(publicKey!, getAssociatedTokenAddressSync(m, publicKey!), publicKey!, m)),
-        await pm.ix.swap({ signer: publicKey!, market: leg, direction: "usdcToYes", amountIn: amt, minOutput: 0, creatorAuthority: RESOLVER }),
-      ];
-      await send(`Tail: buy ${OUTCOMES[knownPick]} for ${amt / U} USDC on pm-AMM`, ixs);
+      if (!legs[knownPick]) throw new Error("Market not loaded; refresh the page");
+      await send(`Tail: buy ${OUTCOMES[knownPick]} for ${amt / U} USDC on pm-AMM`, await tailIxs(connection, publicKey!, new PublicKey(legs[knownPick]!), amt));
     });
 
   const claimRefund = () =>
     run("Claiming", async () => {
-      const dest = getAssociatedTokenAddressSync(USDC_MINT, publicKey!);
-      const ix = await (program().methods as never as { claimUnlocker: () => { accountsPartial: (a: object) => { instruction: () => Promise<TransactionInstruction> } } })
-        .claimUnlocker()
-        .accountsPartial({ config: configPda(), call, unlock: unlockPda(call, publicKey!), rentReceiver: publicKey!, vault: vaultPda(call), usdcMint: USDC_MINT, destination: dest })
-        .instruction();
-      await send(c.result === "win" ? "Close unlock (call won: nothing owed)" : "Claim bond payout + unlock refund", [ix]);
+      await send(c.result === "win" ? "Close unlock (call won: nothing owed)" : "Claim bond payout + unlock refund", await claimUnlockerIxs(connection, publicKey!, call));
     });
 
   const claimWinnings = () =>
     run("Claiming winnings", async () => {
       const pm = PmAmmClient.fromProvider(new AnchorProvider(connection, anchorWallet!, { commitment: "confirmed" }), PM_AMM_PROGRAM_ID, USDC_MINT);
-      await (pm.flows as unknown as { claimAllGroupWinnings: (a: { legMarkets: PublicKey[] }) => Promise<unknown> }).claimAllGroupWinnings({ legMarkets: legs.map((l) => new PublicKey(l)) });
-      setTxs((t) => [{ what: "Claim pm-AMM winnings (see wallet history)", sig: "" }, ...t]);
+      const { legsClaimed } = await pm.flows.claimAllGroupWinnings({ legMarkets: legs.map((l) => new PublicKey(l)) });
+      setTxs((t) => [{ what: legsClaimed ? `Claimed pm-AMM winnings on ${legsClaimed} leg(s) (see wallet history)` : "No pm-AMM winnings to claim for this wallet", sig: "" }, ...t]);
     });
 
   const open = now < c.lockTs;

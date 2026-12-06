@@ -21,7 +21,9 @@ async function ask(kp: Keypair, call: string, issued = new Date().toISOString(),
   return `${r.status} cache=${r.headers.get("cache-control")} ${j.error ?? `outcome=${j.outcome}`}`;
 }
 const demo = loadKey("demo-user");
-for (const r of rep.reports) for (const d of r.decisions ?? []) {
+const only = process.argv.slice(2);
+const targets = only.length ? [{ label: "call", expect: null, decisions: only.map((call) => ({ call })) }] : rep.reports;
+for (const r of targets) for (const d of r.decisions ?? []) {
   if (!d.call) continue;
   console.log(r.label.slice(0, 40), d.call.slice(0, 8), "planned pick:", r.expect ? JSON.stringify(r.expect) : "?");
   console.log("  demo-user fresh:      ", await ask(demo, d.call));
