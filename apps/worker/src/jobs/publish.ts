@@ -71,7 +71,7 @@ export function publishJob(opts: { beforeLaunch: () => void; now?: number }): st
     const fd = fs.openSync(log, "a");
     const tsx = path.join(ROOT, "node_modules/.bin/tsx");
     // funnel refresh first (code-only gates on live ESPN), then council + publish.
-    const child = spawn("sh", ["-c", `"${tsx}" apps/worker/src/bin/funnel.ts && "${tsx}" apps/worker/src/bin/run-council.ts`], { cwd: ROOT, detached: true, stdio: ["ignore", fd, fd], env: { ...process.env, PUBLISH_WINDOW_END: new Date(w.end).toISOString() } });
+    const child = spawn("sh", ["-c", `"${tsx}" apps/worker/src/bin/funnel.ts${process.env.FUNNEL_FINISH_BEFORE ? ` --finish-before ${process.env.FUNNEL_FINISH_BEFORE}` : ""} && "${tsx}" apps/worker/src/bin/run-council.ts`], { cwd: ROOT, detached: true, stdio: ["ignore", fd, fd], env: { ...process.env, PUBLISH_WINDOW_END: new Date(w.end).toISOString() } });
     child.unref();
     ledger[w.key] = { window: w.key, pid: child.pid!, startedAt: new Date(now).toISOString(), log };
     out.push(`window ${w.key}: launched council run pid ${child.pid}, log ${path.relative(ROOT, log)}`);
