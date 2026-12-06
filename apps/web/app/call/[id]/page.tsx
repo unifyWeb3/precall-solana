@@ -38,8 +38,8 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         <section aria-labelledby="stake-h" className="rounded-lg border border-line bg-card p-4">
           <h2 id="stake-h" className="font-semibold">Money at stake</h2>
           <p className="mt-1 text-sm">
-            The desk locked a <strong className="num">{fmtUsdc(c.bond)}</strong> bond behind this call. Unlock costs <span className="num">{fmtUsdc(c.unlockPrice)}</span>. If the call is wrong (or never revealed), at least half the bond is shared among the
-            unlockers, who also get their unlock price back. <span className="num">{c.unlockCount}</span> wallet{c.unlockCount === 1 ? "" : "s"} unlocked.
+            The desk locked a <strong className="num">{fmtUsdc(c.bond)}</strong> bond behind this call. Unlock costs <span className="num">{fmtUsdc(c.unlockPrice)}</span>. If the call is wrong (or never revealed), every unlocker gets the unlock price back plus up to the same
+            amount again from the bond (half the bond is reserved for unlockers; the other half goes to insurance). <span className="num">{c.unlockCount}</span> wallet{c.unlockCount === 1 ? "" : "s"} unlocked.
           </p>
         </section>
 

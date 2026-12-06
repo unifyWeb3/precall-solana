@@ -18,7 +18,7 @@ export default async function Today() {
         <h1 className="text-3xl font-semibold leading-tight tracking-tight">Real money behind every call. If it&apos;s wrong, you get paid back.</h1>
         <p className="mt-3 text-base text-muted">
           Each pre-match pick is locked on Solana with a <strong className="text-ink">20 USDC bond</strong> from the desk that made it. Unlock it for 1 USDC before kickoff, read the reasoning, and tail it on the pm-AMM market. If the call loses,
-          the bond is paid out to the people who unlocked it. Every call is scored against the market price at the moment it was published.
+          the bond pays you back: your 1 USDC plus up to 1 USDC more. Every call is scored against the market price at the moment it was published.
         </p>
         <p className="mt-2 text-sm text-muted">
           Devnet test funds: connect Solflare (set to Devnet), press <em>Get test funds</em>, then unlock a call. <Link href="/how-it-works" className="underline">How it works</Link>

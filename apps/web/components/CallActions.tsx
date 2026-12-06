@@ -152,7 +152,7 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
           <h3 className="font-medium">1. Unlock</h3>
           {open ? (
             unlocked ? (
-              <p className="text-sm text-win">✓ Unlocked. If this call loses, you get your 1 USDC back plus a share of the 20 USDC bond.</p>
+              <p className="text-sm text-win">✓ Unlocked. If this call loses, the bond pays you back: your 1 USDC plus up to 1 USDC more.</p>
             ) : (
               <button disabled={!publicKey || !!busy} onClick={unlock} className="mt-1 rounded-md bg-pitch px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
                 {busy === "Unlocking" ? "Unlocking…" : `Unlock for ${c.unlockPrice / U} USDC`}
