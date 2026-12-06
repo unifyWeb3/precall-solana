@@ -11,6 +11,8 @@ import { DESKS, OUTCOMES, PM_AMM_PROGRAM_ID, U, USDC_MINT, deskPda, explorerTx, 
 import { claimUnlockerIxs, tailIxs, unlockIxs } from "@/lib/tx";
 import { edgePts } from "@/lib/score";
 import { WITHDRAW_AFTER_LOCK_SECS } from "@/lib/status";
+import { WalletButton } from "./WalletButton";
+import { TestFunds } from "./TestFunds";
 
 interface Pick {
   outcome: number;
@@ -131,7 +133,17 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
   return (
     <section aria-labelledby="act-h" className="rounded-lg border border-line bg-card p-4">
       <h2 id="act-h" className="text-lg font-semibold">Your move</h2>
-      {!publicKey && <p className="mt-2 text-sm text-muted">Connect Solflare (Devnet), then press Get test funds at the top. Unlocking costs {c.unlockPrice / U} USDC.</p>}
+      {!publicKey && (
+        <div className="mt-2 space-y-2">
+          <p className="text-sm text-muted">Connect Solflare set to Devnet. Test funds are free and take one click.</p>
+          <WalletButton />
+        </div>
+      )}
+      {publicKey && needsFunds && (
+        <div className="mt-2">
+          <TestFunds />
+        </div>
+      )}
       {publicKey && (
         <p className="num mt-1 text-sm text-muted">
           Wallet balance: {usdc === null ? "–" : `${usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })} test USDC`} · {sol === null ? "–" : `${sol.toFixed(3)} SOL`} · {unlocked ? "you unlocked this call" : "not unlocked"}
