@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCall, getMarket } from "@/lib/server/chain";
+import { getCall, getMarket, getResultMemo } from "@/lib/server/chain";
 import { CallActions } from "@/components/CallActions";
 import { Chip } from "@/components/Chip";
 import { EdgeCell } from "@/components/CallRow";
-import { explorerAccount, OUTCOMES, U } from "@/lib/config";
+import { explorerAccount, explorerTx, OUTCOMES, U } from "@/lib/config";
 import { fmtUsdc } from "@/lib/score";
 import { GATE_NAMES, gatesPassed, statusText } from "@/lib/status";
 
@@ -16,6 +16,7 @@ const GATE_RULE: Record<(typeof GATE_NAMES)[number], string> = {
   Evidence: "odds, form and squads present; 3 of 4 council roles agree; no unanswered skeptic veto",
   Confidence: "confidence within the desk range (Sharp 40-90%, Volume 35-90%) and a minimum edge over the market line (Sharp 6 pts, Volume 3 pts)",
 };
+const SOURCE_NAME: Record<string, string> = { espn: "ESPN", livescore: "LiveScore", "football-data": "football-data.org" };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 export default async function CallPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +24,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
   const c = await getCall(id);
   if (!c) notFound();
   const m = await getMarket(c.group).catch(() => null);
+  const result = m?.resolved ? await getResultMemo(c.group).catch(() => null) : null;
   const now = Math.floor(Date.now() / 1000);
   const s = statusText(c, now);
   const g = gatesPassed(c.gatesBitmap);
@@ -131,6 +133,31 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
             })}
           </ul>
         </section>
+
+        {result && (
+          <section aria-labelledby="result-h" className="rounded-lg border border-line bg-card p-4 text-sm">
+            <h2 id="result-h" className="font-semibold">Result, and who confirmed it</h2>
+            <p className="mt-1">
+              {result.leg === 255 ? "Match not played: market cancelled, everyone refunded." : `${OUTCOMES[result.leg]} (${result.readings.find((r) => result.agreed.includes(r.source))?.score ?? "–"}).`}{" "}
+              Resolved because <strong>{result.agreed.map((s) => SOURCE_NAME[s] ?? s).join(" and ")}</strong> agreed (the rule needs any two of three).
+            </p>
+            <ul className="num mt-2 space-y-1 text-xs text-muted">
+              {result.readings.map((r) => (
+                <li key={r.source}>
+                  {result.agreed.includes(r.source) ? "✓" : "·"} {SOURCE_NAME[r.source] ?? r.source}: {r.state}
+                  {r.score ? ` ${r.score}` : ""} · response sha256 {r.sha256.slice(0, 16)}…
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-muted">
+              Recorded on chain by the resolver:{" "}
+              <a className="underline" href={explorerTx(result.signature)} target="_blank" rel="noreferrer">
+                memo transaction
+              </a>
+              .
+            </p>
+          </section>
+        )}
 
         <section aria-labelledby="chain-h" className="rounded-lg border border-line bg-card p-4 text-sm">
           <h2 id="chain-h" className="font-semibold">On chain</h2>

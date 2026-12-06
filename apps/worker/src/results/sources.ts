@@ -1,16 +1,18 @@
-// Match results from two independent sources, for the resolver (user rule, 2026-12-05):
-// resolve only when ESPN and a second, independent source both say the match is finished and
-// agree on the score. Every reading keeps the URL and the sha256 of the raw response body, which
-// are stored next to the resolution tx.
+// Match results from three independent sources, for the resolver (user rule, 2026-12-06):
+// resolve when any TWO of ESPN, LiveScore and football-data.org say the match is finished and agree
+// on the full-time score (or agree it was not played -> cancel). Fewer than two agreeing: no
+// resolution; the resolver retries every 5 min and raises CRITICAL as before. Every reading keeps the
+// URL and the sha256 of the raw response body; both are stored next to the resolution tx.
 //   1. ESPN site API summary (site.api.espn.com, fallback site.web.api.espn.com: same data).
-//   2. football-data.org v4 (FOOTBALL_DATA_API_KEY; PL, LaLiga, Serie A, Bundesliga, Ligue 1, UCL)
-//      -- research/DOSSIER.md section H. Anonymous requests return no matches, so it needs the key.
-//   3. OpenLigaDB (api.openligadb.de, keyless, community-run, Bundesliga only): the second source
-//      for ger.1 matches when no football-data key is set.
-//   4. LiveScore public app API (prod-public-api.livescore.com, keyless, unofficial; one request per
-//      UTC date covers every league): the second source for other leagues when no football-data key
-//      is set. Probed 2026-12-06 against 19 finished Dec 5 matches in five leagues: scores matched ESPN.
+//   2. LiveScore public app API (prod-public-api.livescore.com, keyless, unofficial; one request per
+//      UTC date covers every league). Its shape is checked; a changed shape or failed request is an
+//      error for that source only (logged once per tick), never a crash.
+//   3. football-data.org v4 (FOOTBALL_DATA_API_KEY; PL, LaLiga, Serie A, Bundesliga, Ligue 1, UCL).
+//      At most 1 request per 10 s across processes; finished-match readings are cached on disk.
+// OpenLigaDB (Bundesliga, keyless) stays available for debugging but is not part of the decision.
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 
 export type MatchState = "scheduled" | "live" | "final" | "postponed" | "cancelled" | "abandoned" | "suspended" | "unknown";
 export interface Reading {
@@ -105,13 +107,49 @@ const FD_COMP: Record<string, string> = { "eng.1": "PL", "esp.1": "PD", "ita.1":
 export function footballDataState(s: string): MatchState {
   return ({ FINISHED: "final", AWARDED: "final", POSTPONED: "postponed", CANCELLED: "cancelled", SUSPENDED: "suspended", IN_PLAY: "live", PAUSED: "live", LIVE: "live", SCHEDULED: "scheduled", TIMED: "scheduled" } as Record<string, MatchState>)[s] ?? "unknown";
 }
+const RESULTS_DIR = path.resolve(import.meta.dirname, "../../../../run/results-cache");
+export const FD_MIN_GAP_MS = 10_000;
+/** 1 request per 10 s, shared by every process on this machine through a timestamp file. */
+async function fdThrottle(): Promise<void> {
+  fs.mkdirSync(RESULTS_DIR, { recursive: true });
+  const f = path.join(RESULTS_DIR, "football-data.last");
+  for (;;) {
+    const last = Number(fs.existsSync(f) ? fs.readFileSync(f, "utf8") : 0) || 0;
+    const wait = last + FD_MIN_GAP_MS - Date.now();
+    if (wait <= 0) break;
+    await new Promise((r) => setTimeout(r, wait + 50));
+  }
+  fs.writeFileSync(f, String(Date.now()));
+}
+/** Same competition window within 60 s (several groups in one tick): one request. */
+const fdMemo = new Map<string, { at: number; status: number; text: string }>();
+const fdCacheFile = (f: FixtureRef) => path.join(RESULTS_DIR, "football-data", `${f.league}-${f.eventId}.json`);
+const FINISHED: MatchState[] = ["final", "postponed", "cancelled", "abandoned"];
 export async function footballDataReading(f: FixtureRef, key = process.env.FOOTBALL_DATA_API_KEY): Promise<Reading | null> {
   const comp = FD_COMP[f.league];
   if (!key || !comp) return null;
+  const cached = fdCacheFile(f);
+  if (fs.existsSync(cached)) return (JSON.parse(fs.readFileSync(cached, "utf8")) as { reading: Reading }).reading;
   const day = (d: number) => new Date(Date.parse(f.kickoff) + d * 86_400_000).toISOString().slice(0, 10);
   const url = `https://api.football-data.org/v4/competitions/${comp}/matches?dateFrom=${day(-1)}&dateTo=${day(1)}`;
-  const { status, text } = await getText(url, { "X-Auth-Token": key });
+  let hit = fdMemo.get(url);
+  if (!hit || Date.now() - hit.at > 60_000) {
+    await fdThrottle();
+    const r = await getText(url, { "X-Auth-Token": key });
+    hit = { at: Date.now(), ...r };
+    fdMemo.set(url, hit);
+  }
+  const { status, text } = hit;
   if (status !== 200) throw new Error(`football-data.org HTTP ${status}: ${text.slice(0, 160)}`);
+  const reading = footballDataParse(f, url, text);
+  if (FINISHED.includes(reading.state)) {
+    // Finished results do not change: keep the reading and the exact body its sha256 covers.
+    fs.mkdirSync(path.dirname(cached), { recursive: true });
+    fs.writeFileSync(cached, JSON.stringify({ reading, body: text }) + "\n");
+  }
+  return reading;
+}
+function footballDataParse(f: FixtureRef, url: string, text: string): Reading {
   const j = JSON.parse(text) as { matches?: { utcDate: string; status: string; homeTeam: { name: string; shortName?: string }; awayTeam: { name: string; shortName?: string }; score: { fullTime: { home: number | null; away: number | null }; regularTime?: { home: number | null; away: number | null } } }[] };
   const m = (j.matches ?? []).find((x) => isFixture(f, x.utcDate, `${x.homeTeam.name} ${x.homeTeam.shortName ?? ""}`, `${x.awayTeam.name} ${x.awayTeam.shortName ?? ""}`));
   if (!m) return { source: "football-data", url, sha256: sha(text), fetchedAt: new Date().toISOString(), state: "unknown", home: null, away: null, detail: "fixture not found in response" };
@@ -154,32 +192,85 @@ export const lsIso = (esd: number | string) => {
   const s = String(esd);
   return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(8, 10)}:${s.slice(10, 12)}:00Z`;
 };
-export function liveScoreFind(f: FixtureRef, body: { Stages?: { Events?: LsEvent[] }[] }): LsEvent | null {
-  for (const st of body.Stages ?? []) for (const e of st.Events ?? []) if (isFixture(f, lsIso(e.Esd), e.T1?.[0]?.Nm ?? "", e.T2?.[0]?.Nm ?? "")) return e;
+/** Throws "response shape changed" when the body is not the structure this parser was written for. */
+export function liveScoreFind(f: FixtureRef, body: unknown): LsEvent | null {
+  const stages = (body as { Stages?: unknown })?.Stages;
+  if (!Array.isArray(stages)) throw new Error("LiveScore response shape changed: no Stages array");
+  for (const st of stages as { Events?: unknown }[]) {
+    if (st?.Events === undefined) continue;
+    if (!Array.isArray(st.Events)) throw new Error("LiveScore response shape changed: Events is not an array");
+    for (const e of st.Events as LsEvent[]) {
+      if (!e || !Array.isArray(e.T1) || !Array.isArray(e.T2) || e.Esd === undefined) continue;
+      if (isFixture(f, lsIso(e.Esd), e.T1[0]?.Nm ?? "", e.T2[0]?.Nm ?? "")) {
+        if (typeof e.Eps !== "string" || typeof e.T1[0]?.Nm !== "string") throw new Error("LiveScore response shape changed: event without Eps / team name");
+        if ((e.Tr1 !== undefined && !/^\d*$/.test(String(e.Tr1))) || (e.Tr2 !== undefined && !/^\d*$/.test(String(e.Tr2)))) throw new Error("LiveScore response shape changed: score is not a number");
+        return e;
+      }
+    }
+  }
   return null;
 }
+/** One request per UTC date within 60 s (it covers every league), errors included. */
+const lsMemo = new Map<string, { at: number; text?: string; err?: string }>();
 export async function liveScoreReading(f: FixtureRef): Promise<Reading | null> {
   const day = new Date(f.kickoff).toISOString().slice(0, 10).replace(/-/g, "");
   const url = `https://prod-public-api.livescore.com/v1/api/app/date/soccer/${day}/0?MD=1`;
-  const { status, text } = await getText(url, { "user-agent": "Mozilla/5.0" });
-  if (status !== 200) throw new Error(`LiveScore HTTP ${status}`);
-  const e = liveScoreFind(f, JSON.parse(text));
+  let hit = lsMemo.get(url);
+  if (!hit || Date.now() - hit.at > 60_000) {
+    try {
+      const { status, text } = await getText(url, { "user-agent": "Mozilla/5.0" });
+      hit = status === 200 ? { at: Date.now(), text } : { at: Date.now(), err: `LiveScore HTTP ${status}` };
+    } catch (e) {
+      hit = { at: Date.now(), err: `LiveScore request failed: ${(e as Error).message.slice(0, 120)}` };
+    }
+    lsMemo.set(url, hit);
+  }
+  if (hit.err) throw new Error(hit.err);
+  const text = hit.text!;
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error("LiveScore response shape changed: body is not JSON");
+  }
+  const e = liveScoreFind(f, body);
   const base = { source: "livescore" as const, url, sha256: sha(text), fetchedAt: new Date().toISOString() };
   if (!e) return { ...base, state: "unknown", home: null, away: null, detail: "fixture not found in response" };
   const n = (x: string | undefined) => (x === undefined || x === "" ? null : Number(x));
   return { ...base, state: liveScoreState(e.Eps ?? ""), home: n(e.Tr1), away: n(e.Tr2), names: [e.T1[0]!.Nm, e.T2[0]!.Nm], detail: `Eps ${e.Eps} Eid ${e.Eid}` };
 }
 
-/** The independent second source: football-data.org if keyed, else OpenLigaDB (ger.1), else LiveScore. */
-export async function secondReading(f: FixtureRef): Promise<Reading | null> {
-  return (await footballDataReading(f)) ?? (await openLigaDbReading(f)) ?? (await liveScoreReading(f));
+export type Source = "espn" | "livescore" | "football-data";
+export const SOURCES: Source[] = ["espn", "livescore", "football-data"];
+export interface SourceError {
+  source: Source;
+  error: string;
 }
-export const hasSecondSource = (_f: FixtureRef) => true; // LiveScore covers every league we publish on
+/** All three sources; a failing source becomes an error entry, never an exception. */
+export async function allReadings(f: FixtureRef): Promise<{ readings: Reading[]; errors: SourceError[] }> {
+  const fns: [Source, () => Promise<Reading | null>][] = [
+    ["espn", () => espnReading(f)],
+    ["livescore", () => liveScoreReading(f)],
+    ["football-data", () => footballDataReading(f)],
+  ];
+  const readings: Reading[] = [];
+  const errors: SourceError[] = [];
+  for (const [source, fn] of fns) {
+    try {
+      const r = await fn();
+      if (r) readings.push(r);
+      else errors.push({ source, error: source === "football-data" && !process.env.FOOTBALL_DATA_API_KEY ? "FOOTBALL_DATA_API_KEY not set" : "league not covered" });
+    } catch (e) {
+      errors.push({ source, error: (e as Error).message.slice(0, 200) });
+    }
+  }
+  return { readings, errors };
+}
 
 // ---- decision ----
 export type Decision =
-  | { kind: "resolve"; leg: 0 | 1 | 2; reason: string }
-  | { kind: "cancel"; reason: string } // pm-AMM cancel_group_market -> group winning_leg 255 -> call Void
+  | { kind: "resolve"; leg: 0 | 1 | 2; reason: string; agreed: Source[] }
+  | { kind: "cancel"; reason: string; agreed: Source[] } // pm-AMM cancel_group_market -> group winning_leg 255 -> call Void
   | { kind: "wait"; reason: string }
   | { kind: "critical"; reason: string };
 
@@ -188,26 +279,43 @@ export const legFromScore = (h: number, a: number): 0 | 1 | 2 => (h > a ? 0 : h 
 const NOT_PLAYED: MatchState[] = ["postponed", "cancelled", "abandoned"];
 /** Earliest time a result is looked at: kickoff + 105 min (2 x 45 + half time); then the sources decide. */
 export const RESULT_EARLIEST_SECS = 105 * 60;
-/** One source final and the other missing / not final for this long: CRITICAL (keep retrying). */
+/** Only one source finished and no second one agreeing for this long: CRITICAL (keep retrying). */
 export const SECOND_SOURCE_GRACE_SECS = 30 * 60;
+const show = (r: Reading) => `${r.source} ${r.state}${r.home !== null ? ` ${r.home}-${r.away}` : ""}`;
+/** What a finished reading says, as a comparable key: "2-1", "not-played", or null (no verdict). */
+function verdict(r: Reading): string | null {
+  if (NOT_PLAYED.includes(r.state)) return "not-played";
+  if (r.state === "final" && r.home !== null && r.away !== null && Number.isInteger(r.home) && Number.isInteger(r.away)) return `${r.home}-${r.away}`;
+  return null;
+}
 
-export function decide(opts: { espn: Reading | null; second: Reading | null; firstFinalSeenAt: number | null; now: number; kickoffTs: number }): Decision {
-  const { espn, second, now } = opts;
+export function decide(opts: { readings: Reading[]; firstFinalSeenAt: number | null; now: number; kickoffTs: number }): Decision {
+  const { readings, now } = opts;
   if (now < opts.kickoffTs + RESULT_EARLIEST_SECS) return { kind: "wait", reason: "before kickoff + 105 min" };
-  const done = (r: Reading | null) => r !== null && (r.state === "final" || NOT_PLAYED.includes(r.state));
+  const all = readings.map(show).join(", ") || "no source answered";
+  const groups = new Map<string, Reading[]>();
+  for (const r of readings) {
+    const v = verdict(r);
+    if (v) groups.set(v, [...(groups.get(v) ?? []), r]);
+  }
+  const best = [...groups.entries()].sort((x, y) => y[1].length - x[1].length)[0];
+  if (best && best[1].length >= 2) {
+    const agreed = best[1].map((r) => r.source as Source);
+    const dissent = readings.filter((r) => !best[1].includes(r) && verdict(r) !== null);
+    const tail = `${agreed.join(" + ")} agree${dissent.length ? `; ${dissent.map(show).join(", ")} disagrees` : ""}`;
+    if (best[0] === "not-played") return { kind: "cancel", reason: `not played (${tail})`, agreed };
+    const [h, a] = best[0].split("-").map(Number) as [number, number];
+    return { kind: "resolve", leg: legFromScore(h, a), reason: `final ${best[0]} (${tail})`, agreed };
+  }
+  const finished = [...groups.values()].flat();
+  if (finished.length >= 2) return { kind: "critical", reason: `fewer than two sources agree: ${all}` };
   const late = opts.firstFinalSeenAt !== null && now - opts.firstFinalSeenAt >= SECOND_SOURCE_GRACE_SECS;
-  if (!done(espn) && !done(second)) return { kind: "wait", reason: `not finished (espn ${espn?.state ?? "missing"}, second ${second?.state ?? "missing"})` };
-  if (!done(espn) || !done(second)) {
-    const why = `one source finished, the other not (espn ${espn?.state ?? "missing"}, ${second?.source ?? "second source"} ${second?.state ?? "missing"})`;
-    return late ? { kind: "critical", reason: `${why} for 30+ min` } : { kind: "wait", reason: why };
-  }
-  const e = espn!;
-  const s = second!;
-  if (NOT_PLAYED.includes(e.state) || NOT_PLAYED.includes(s.state)) {
-    if (NOT_PLAYED.includes(e.state) && NOT_PLAYED.includes(s.state)) return { kind: "cancel", reason: `not played: espn ${e.state}, ${s.source} ${s.state}` };
-    return { kind: "critical", reason: `sources disagree: espn ${e.state} ${e.home}-${e.away}, ${s.source} ${s.state} ${s.home}-${s.away}` };
-  }
-  if (e.home === null || e.away === null || s.home === null || s.away === null) return { kind: "critical", reason: "final without a score" };
-  if (e.home !== s.home || e.away !== s.away) return { kind: "critical", reason: `sources disagree on the score: espn ${e.home}-${e.away}, ${s.source} ${s.home}-${s.away}` };
-  return { kind: "resolve", leg: legFromScore(e.home, e.away), reason: `final ${e.home}-${e.away} (espn + ${s.source})` };
+  if (finished.length === 1) return late ? { kind: "critical", reason: `only one source finished for 30+ min: ${all}` } : { kind: "wait", reason: `one source finished, waiting for a second: ${all}` };
+  return { kind: "wait", reason: `not finished: ${all}` };
+}
+
+/** Compact on-chain memo for a resolution (resolver-signed, next to the resolution tx). */
+export function resultMemo(group: string, leg: number | null, agreed: Source[], readings: Pick<Reading, "source" | "state" | "home" | "away" | "sha256">[]): string {
+  const parts = readings.map((r) => `${r.source}=${r.state}${r.home !== null ? `:${r.home}-${r.away}` : ""}:${r.sha256}`);
+  return `precall-result v1 group=${group} leg=${leg ?? 255} agreed=${agreed.join("+")} ${parts.join(" ")}`;
 }

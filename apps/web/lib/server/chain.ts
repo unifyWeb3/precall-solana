@@ -5,7 +5,7 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "@precall/sdk/idl/precall.json" with { type: "json" };
 import { readLegPrices } from "@precall/sdk/src/pmAmmOps.ts";
-import { DESKS, PM_AMM_PROGRAM_ID, USDC_MINT, deskPda, recordPda } from "../config";
+import { DESKS, PM_AMM_PROGRAM_ID, RESOLVER, USDC_MINT, deskPda, recordPda } from "../config";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -200,3 +200,24 @@ export async function listDesks(): Promise<DeskView[]> {
 }
 
 export { recordPda };
+
+/** The resolver's result memo for a pm-AMM group: which sources agreed, each reading and its response hash. */
+export interface ResultMemo {
+  signature: string;
+  leg: number;
+  agreed: string[];
+  readings: { source: string; state: string; score: string | null; sha256: string }[];
+}
+export async function getResultMemo(group: string): Promise<ResultMemo | null> {
+  const sigs = await connection().getSignaturesForAddress(RESOLVER, { limit: 1000 }, "confirmed");
+  for (const s of sigs) {
+    if (s.err || !s.memo || !s.memo.includes(`precall-result v1 group=${group} `)) continue;
+    const text = s.memo.slice(s.memo.indexOf("precall-result"));
+    const leg = /leg=(\d+)/.exec(text);
+    const agreed = /agreed=([\w+-]+)/.exec(text);
+    const readings = [...text.matchAll(/(espn|livescore|football-data)=(\w+)(?::(\d+-\d+))?:([0-9a-f]{64})/g)].map((m) => ({ source: m[1]!, state: m[2]!, score: m[3] ?? null, sha256: m[4]! }));
+    if (!leg || !agreed) continue;
+    return { signature: s.signature, leg: Number(leg[1]), agreed: agreed[1]!.split("+"), readings };
+  }
+  return null;
+}

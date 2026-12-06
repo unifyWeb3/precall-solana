@@ -1,21 +1,25 @@
-// Runs the real resolver decision (ESPN + second source) on every finished Dec 5 fixture of the
-// non-German leagues in the fixture file. Read-only: prints the decision, nothing is sent.
+// Runs the real resolver decision (any 2 of ESPN, LiveScore, football-data.org agree) on every
+// fixture of one UTC date in the fixture file. Read-only: prints readings and the decision; sends nothing.
+// npx tsx --env-file=.env scripts/debug/try-results-all.ts 2026-12-05 [--all-leagues]
 import fs from "node:fs";
-import { espnReading, secondReading, decide } from "../../apps/worker/src/results/sources.ts";
+import { allReadings, decide, type Reading } from "../../apps/worker/src/results/sources.ts";
 const raw = JSON.parse(fs.readFileSync("research/evidence/espn_fixtures_dec3-8.json", "utf8")) as string[][];
 const day = process.argv[2] ?? "2026-12-05";
-let resolve = 0, other = 0;
-for (const [kickoff, league, eventId, home, away] of raw.filter((r) => r[0]!.startsWith(day) && r[1] !== "ger.1")) {
+const rows = raw.filter((r) => r[0]!.startsWith(day) && (process.argv.includes("--all-leagues") || r[1] !== "ger.1"));
+const show = (r?: Reading) => (r ? `${r.state}${r.home !== null ? ` ${r.home}-${r.away}` : ""}` : "-");
+const tally: Record<string, number> = {};
+const disagreements: string[] = [];
+for (const [kickoff, league, eventId, home, away] of rows) {
   const f = { league: league!, eventId: eventId!, home: home!, away: away!, kickoff: kickoff! };
-  try {
-    const [e, s] = await Promise.all([espnReading(f), secondReading(f)]);
-    const d = decide({ espn: e, second: s, firstFinalSeenAt: null, now: Date.now() / 1000, kickoffTs: Date.parse(kickoff!) / 1000 });
-    d.kind === "resolve" ? resolve++ : other++;
-    console.log(league, `${home} v ${away}`.padEnd(40), "| espn", e.state, `${e.home}-${e.away}`, "|", s?.source, s?.state, `${s?.home}-${s?.away}`, "|", d.kind, d.reason);
-  } catch (err) {
-    other++;
-    console.log(league, home, "v", away, "ERROR", (err as Error).message.slice(0, 120));
-  }
+  const { readings, errors } = await allReadings(f);
+  const d = decide({ readings, firstFinalSeenAt: Date.parse(kickoff!) / 1000, now: Date.now() / 1000, kickoffTs: Date.parse(kickoff!) / 1000 });
+  const by = (s: string) => readings.find((r) => r.source === s);
+  const scores = new Set(readings.filter((r) => r.state === "final").map((r) => `${r.home}-${r.away}`));
+  const states = new Set(readings.map((r) => r.state));
+  if (scores.size > 1 || states.size > 1 || errors.some((e) => e.error !== "league not covered")) disagreements.push(`${league} ${home} v ${away}: espn ${show(by("espn"))} | livescore ${show(by("livescore"))} | football-data ${show(by("football-data"))}${errors.length ? ` | errors: ${errors.map((e) => `${e.source} ${e.error}`).join("; ")}` : ""}`);
+  tally[d.kind] = (tally[d.kind] ?? 0) + 1;
+  console.log(league, `${home} v ${away}`.padEnd(38), "| espn", show(by("espn")).padEnd(9), "| livescore", show(by("livescore")).padEnd(9), "| football-data", show(by("football-data")).padEnd(9), "|", d.kind, "agreed" in d ? d.agreed.join("+") : d.reason);
 }
-console.log(`resolve ${resolve}, not resolve ${other}`);
+console.log(`\n${rows.length} fixtures:`, JSON.stringify(tally));
+console.log(disagreements.length ? `Any difference between sources (${disagreements.length}):\n  ${disagreements.join("\n  ")}` : "No source differed on any fixture.");
 process.exit(0);

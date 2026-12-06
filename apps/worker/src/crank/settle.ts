@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
-import { PublicKey, type Connection, type Keypair } from "@solana/web3.js";
+import { PublicKey, Transaction, TransactionInstruction, sendAndConfirmTransaction, type Connection, type Keypair } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
@@ -20,7 +20,7 @@ import { PM_AMM_PROGRAM_ID } from "../../../../packages/sdk/src/pmAmm.ts";
 import { pmClient, readLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
 import { loadKey } from "../../../../scripts/keys.ts";
 import { RUN_DIR } from "../runtime/lease.ts";
-import { decide, espnReading, secondReading, hasSecondSource, RESULT_EARLIEST_SECS, type Reading } from "../results/sources.ts";
+import { allReadings, decide, RESULT_EARLIEST_SECS, resultMemo, type Reading, type Source, type SourceError } from "../results/sources.ts";
 import type { RegGroup } from "../results/registry.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
@@ -118,9 +118,34 @@ export interface ResolutionRecord {
   fixture: RegGroup["fixture"];
   decision: string;
   winningLeg: number | null; // null = cancelled (leg 255)
+  /** Every source that answered (URL + sha256 of the raw body), agreeing or not. */
   readings: Pick<Reading, "source" | "url" | "sha256" | "fetchedAt" | "state" | "home" | "away" | "names" | "detail">[];
+  /** The two (or three) sources whose verdict decided the resolution. */
+  agreed?: Source[];
+  /** Sources that failed or had no data at decision time. */
+  errors?: SourceError[];
   signatures: string[];
   resolvedAt: string;
+  /** Resolver-signed memo tx carrying agreed sources and every response hash, readable by the web app. */
+  memo?: string;
+  memoSignature?: string;
+}
+const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+
+/** After a resolution: publish its sources on chain once (retried on later ticks until it lands). */
+async function postResultMemo(ctx: CrankCtx, group: string): Promise<string | null> {
+  const f = path.join(RESOLUTIONS_DIR, `${group}.json`);
+  if (!fs.existsSync(f)) return null;
+  const rec = JSON.parse(fs.readFileSync(f, "utf8")) as ResolutionRecord;
+  if (rec.memoSignature || !rec.agreed) return null; // done, or a record from before the 3-source rule
+  const resolver = loadKey("resolver");
+  const memo = resultMemo(group, rec.winningLeg, rec.agreed, rec.readings);
+  ctx.beforeSend();
+  const tx = new Transaction().add(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: resolver.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(memo) }));
+  const sig = await sendAndConfirmTransaction(ctx.connection, tx, [resolver], { commitment: "confirmed" });
+  fs.writeFileSync(f, JSON.stringify({ ...rec, memo, memoSignature: sig }, null, 2) + "\n");
+  ctx.tx(`resolver result memo ${rec.kind === "rehearsal" ? "REHEARSAL " : ""}${rec.label}: agreed ${rec.agreed.join(" + ")}`, sig);
+  return "result memo posted";
 }
 
 export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<string[]> {
@@ -129,19 +154,32 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
   const treasury = loadKey("treasury").publicKey;
   const state = readState();
   const out: string[] = [];
+  // A bad feed is logged once per tick (per source), not once per group.
+  const feedErrors = new Map<string, string>();
   for (const g of groups) {
+    try {
+      const r = await resolveOne(g);
+      if (r) out.push(r);
+    } catch (e) {
+      out.push(`${g.label}: resolve step failed, retry next tick: ${(e as Error).message.slice(0, 160)}`);
+    }
+  }
+  for (const [src, msg] of feedErrors) ctx.info(`WARN result source ${src}: ${msg} (continuing with the other sources)`);
+  writeState(state);
+  return out;
+
+  async function resolveOne(g: RegGroup): Promise<string | null> {
     const key = `resolve:${g.group}`;
     const s = (state[key] ??= {});
     const gm = (await pm.accounts.groupMarket.fetch(new PublicKey(g.group))) as Any;
-    if (gm.resolved) continue;
+    if (gm.resolved) return await postResultMemo(ctx, g.group).catch((e) => `${g.label}: result memo failed, retry next tick: ${(e as Error).message.slice(0, 120)}`);
     const kickoffTs = Math.floor(Date.parse(g.fixture.kickoff) / 1000);
     const endTs = Number(gm.endTs.toString());
-    if (ctx.now < kickoffTs + RESULT_EARLIEST_SECS) continue;
+    if (ctx.now < kickoffTs + RESULT_EARLIEST_SECS) return null;
     const legs: PublicKey[] = gm.legs.slice(0, gm.legCount);
     // Order on wake: liquidity out and every call revealed (or past its deadline) before resolving.
     if ((await readLiquidity(ctx.connection, ctx.mint, treasury, legs)).some((l) => l.treasuryShares > 0n)) {
-      out.push(`${g.label}: waiting for the liquidity withdraw`);
-      continue;
+      return `${g.label}: waiting for the liquidity withdraw`;
     }
     let unrevealed = 0;
     for (const c of g.calls) {
@@ -149,45 +187,29 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
       if (a && !a.revealed && ctx.now <= Number(a.revealDeadline)) unrevealed++;
     }
     if (unrevealed) {
-      out.push(`${g.label}: waiting for ${unrevealed} reveal(s)`);
-      continue;
+      return `${g.label}: waiting for ${unrevealed} reveal(s)`;
     }
     // Results are polled from kickoff + 105 min (so a disagreement or a missing source shows early);
     // the resolve tx itself waits for the market end, the earliest pm-AMM accepts it.
-    if (s.nextTryAt && ctx.now < s.nextTryAt) continue; // results: every 5 min
+    if (s.nextTryAt && ctx.now < s.nextTryAt) return null; // results: every 5 min
     s.nextTryAt = ctx.now + RESULT_RETRY_SECS;
-    let espn: Reading | null = null;
-    let second: Reading | null = null;
-    const errs: string[] = [];
-    try {
-      espn = await espnReading(g.fixture);
-    } catch (e) {
-      errs.push((e as Error).message.slice(0, 120));
-    }
-    try {
-      second = await secondReading(g.fixture);
-    } catch (e) {
-      errs.push((e as Error).message.slice(0, 120));
-    }
-    const fin = (r: Reading | null) => r !== null && r.state !== "scheduled" && r.state !== "live" && r.state !== "unknown";
-    if ((fin(espn) || fin(second)) && !s.firstFinalSeenAt) s.firstFinalSeenAt = ctx.now;
-    const d = decide({ espn, second, firstFinalSeenAt: s.firstFinalSeenAt ?? null, now: ctx.now, kickoffTs });
-    const note = !hasSecondSource(g.fixture) ? " (no second source for this league: set FOOTBALL_DATA_API_KEY)" : "";
-    s.lastDecision = `${d.kind}: ${d.reason}${errs.length ? ` [${errs.join("; ")}]` : ""}${note}`;
+    const { readings, errors } = await allReadings(g.fixture);
+    for (const e of errors) if (e.error !== "league not covered") feedErrors.set(e.source, e.error);
+    const fin = (r: Reading) => r.state !== "scheduled" && r.state !== "live" && r.state !== "unknown";
+    if (readings.some(fin) && !s.firstFinalSeenAt) s.firstFinalSeenAt = ctx.now;
+    const d = decide({ readings, firstFinalSeenAt: s.firstFinalSeenAt ?? null, now: ctx.now, kickoffTs });
+    s.lastDecision = `${d.kind}: ${d.reason}${errors.length ? ` [${errors.map((e) => `${e.source}: ${e.error}`).join("; ")}]` : ""}`;
     if (d.kind === "wait") {
-      out.push(`${g.label}: ${s.lastDecision}`);
-      continue;
+      return `${g.label}: ${s.lastDecision}`;
     }
     if (d.kind === "critical") {
       s.criticalSince ??= ctx.now;
       await ctx.critical(`resolve:${g.group}`, `${g.kind === "rehearsal" ? "REHEARSAL " : ""}${g.label} (group ${g.group}) NOT resolved: ${s.lastDecision}. Retrying every 5 min.`);
-      out.push(`${g.label}: CRITICAL ${d.reason}`);
-      continue;
+      return `${g.label}: CRITICAL ${d.reason}`;
     }
     if (ctx.now < endTs) {
-      out.push(`${g.label}: ${s.lastDecision}; resolve tx after the market end ${new Date(endTs * 1000).toISOString().slice(11, 16)}Z`);
       s.nextTryAt = Math.min(s.nextTryAt!, endTs); // first resolve attempt right at the end
-      continue;
+      return `${g.label}: ${s.lastDecision}; resolve tx after the market end ${new Date(endTs * 1000).toISOString().slice(11, 16)}Z`;
     }
     // resolve or cancel
     const winningLeg = d.kind === "resolve" ? d.leg : null;
@@ -207,13 +229,11 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
       await client.flows.resolveGroup({ group: new PublicKey(g.group), legMarkets: legs, winningLeg });
     } catch (e) {
       s.lastDecision += ` | resolve tx failed: ${(e as Error).message.slice(0, 160)}`;
-      out.push(`${g.label}: resolve tx failed, retry in 5 min`);
-      continue;
+      return `${g.label}: resolve tx failed, retry in 5 min`;
     }
     const after = (await pm.accounts.groupMarket.fetch(new PublicKey(g.group))) as Any;
     if (!after.resolved) {
-      out.push(`${g.label}: resolve sent but group not resolved on chain; retry`);
-      continue;
+      return `${g.label}: resolve sent but group not resolved on chain; retry`;
     }
     const rec: ResolutionRecord = {
       group: g.group,
@@ -222,7 +242,9 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
       fixture: g.fixture,
       decision: `${d.kind}: ${d.reason}`,
       winningLeg,
-      readings: [espn!, second!].map(({ source, url, sha256, fetchedAt, state: st, home, away, names, detail }) => ({ source, url, sha256, fetchedAt, state: st, home, away, names, detail })),
+      agreed: d.agreed,
+      errors,
+      readings: readings.map(({ source, url, sha256, fetchedAt, state: st, home, away, names, detail }) => ({ source, url, sha256, fetchedAt, state: st, home, away, names, detail })),
       signatures: sigs,
       resolvedAt: new Date().toISOString(),
     };
@@ -231,10 +253,9 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
     const srcNote = rec.readings.map((r) => `${r.source} ${r.url} sha256 ${r.sha256.slice(0, 16)}`).join("; ");
     for (const sig of sigs.length ? sigs : ["(signature not captured: see group account)"]) ctx.tx(`resolver ${winningLeg === null ? "CANCELS (leg 255)" : `resolves leg ${winningLeg}`} ${g.kind === "rehearsal" ? "REHEARSAL " : ""}${g.label}: ${d.reason}; sources ${srcNote}`, sig);
     delete state[key];
-    out.push(`${g.label}: resolved ${winningLeg ?? "cancelled"}`);
+    const memoNote = await postResultMemo(ctx, g.group).catch((e) => `result memo failed (${(e as Error).message.slice(0, 80)}), retry next tick`);
+    return `${g.label}: resolved ${winningLeg ?? "cancelled"}; ${memoNote}`;
   }
-  writeState(state);
-  return out;
 }
 
 // ---- 3) observe -> settle -> claims -> close, per call ----

@@ -149,7 +149,7 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     return out.length ? out.join("; ") : "nothing due";
   });
 
-  // 6) Resolve from two result sources (ESPN + football-data.org / OpenLigaDB / LiveScore), every 5 min.
+  // 6) Resolve when any 2 of 3 result sources agree (ESPN, LiveScore, football-data.org), every 5 min.
   await job("resolve", async () => {
     const r = await resolveGroups(ctx("resolution from two result sources"), groups);
     return r.length ? r.join("; ") : "nothing to resolve";
