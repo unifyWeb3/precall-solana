@@ -4,7 +4,7 @@ import { getCall, getMarket, getResultMemo } from "@/lib/server/chain";
 import { CallActions } from "@/components/CallActions";
 import { Chip } from "@/components/Chip";
 import { EdgeCell } from "@/components/CallRow";
-import { explorerAccount, explorerTx, OUTCOMES, U } from "@/lib/config";
+import { CALL_NOTES, explorerAccount, explorerTx, OUTCOMES, U } from "@/lib/config";
 import { fmtUsdc } from "@/lib/score";
 import { GATE_NAMES, gatesPassed, statusText } from "@/lib/status";
 
@@ -57,6 +57,12 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
           ))}
         </dl>
       </div>
+
+      {CALL_NOTES[c.call] && (
+        <p role="note" className="rounded-lg border border-warn bg-card p-3 text-sm lg:col-span-2">
+          <strong>Note:</strong> {CALL_NOTES[c.call]}
+        </p>
+      )}
 
       {/* The action panel comes first on phones, beside the details on wide screens. */}
       <div className="lg:sticky lg:top-4 lg:order-2 lg:self-start">
