@@ -53,7 +53,7 @@ export default function About() {
         <h2 id="cmp-h" className="text-2xl font-semibold tracking-tight">
           Compared with what you&apos;d use today
         </h2>
-        <div className="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
+        <div tabIndex={0} role="region" aria-label="Comparison table (scrolls sideways on small screens)" className="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
           <table className="w-full min-w-[34rem] text-left text-sm">
             <thead className="text-xs text-muted">
               <tr>
