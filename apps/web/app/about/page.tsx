@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { serif } from "@/app/serif";
 import { Icon } from "@/components/Icon";
 import { Term } from "@/components/Term";
 
@@ -23,7 +24,7 @@ const ROADMAP = ["Mainnet with real USDC, after an external audit", "A hosted wo
 
 export default function About() {
   return (
-    <div className="max-w-3xl space-y-12">
+    <div className={`max-w-3xl space-y-12 ${serif.variable}`}>
       <header>
         <h1 className="font-serif text-5xl leading-tight">Picks you can hold to account.</h1>
         <p className="mt-4 text-lg text-muted">

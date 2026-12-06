@@ -77,7 +77,7 @@ export default async function Status() {
               <li key={`${d.call}-${d.what}`} className="flex flex-wrap items-baseline justify-between gap-2 p-3 text-sm">
                 <span>
                   <strong className="font-medium">{d.what}</strong>
-                  <Link href={`/call/${d.call}`} className="block text-xs text-muted underline">
+                  <Link href={`/call/${d.call}`} prefetch={false} className="block text-xs text-muted underline">
                     {d.label}
                   </Link>
                 </span>

@@ -25,7 +25,7 @@ export function PickCard({ c, m, now }: { c: CallView; m: MarketView | null; now
         <span className="text-xs text-muted">{analystName(c.deskName)}</span>
       </div>
       <h3 className="mt-2 text-lg font-semibold leading-snug">
-        <Link href={`/call/${c.call}`} className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] hover:underline">
+        <Link href={`/call/${c.call}`} prefetch={false} className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] hover:underline">
           {c.label}
         </Link>
       </h3>

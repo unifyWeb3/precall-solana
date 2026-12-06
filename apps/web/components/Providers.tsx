@@ -11,8 +11,8 @@ export const useLazyWallet = () => useContext(Ctx);
 const NEEDS_WALLET = /^\/(call|my-calls)(\/|$)/;
 
 /**
- * Toasts always; the wallet stack only when needed (a wallet page, a returning wallet user, or a
- * press on Connect). Until then useWallet() is not available: wallet-dependent UI waits for `mod`.
+ * Toasts always; the wallet stack only on wallet pages (Call, My calls) or after a press on Connect.
+ * Read-only pages never load web3.js or the wallet adapter on their own. Until then useWallet() is not available: wallet-dependent UI waits for `mod`.
  */
 export function Providers({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -23,13 +23,7 @@ export function Providers({ children }: { children: ReactNode }) {
     void import("./wallet/WalletRoot").then(setMod);
   }, []);
   useEffect(() => {
-    let returning = false;
-    try {
-      returning = Boolean(localStorage.getItem("walletName"));
-    } catch {
-      /* storage blocked */
-    }
-    if (NEEDS_WALLET.test(path) || returning) request();
+    if (NEEDS_WALLET.test(path)) request();
   }, [path, request]);
   const Root = mod?.WalletRoot;
   return (

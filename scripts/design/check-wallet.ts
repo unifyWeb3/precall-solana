@@ -11,6 +11,17 @@ for (const t of ["Get funds", "Unlock", "Back the pick"]) console.log(`call pane
 await p.goto(`${site}/`, { waitUntil: "networkidle" });
 await p.getByRole("button", { name: "Connect wallet" }).first().click();
 await p.waitForTimeout(2500);
-console.log("picker opened:", (await p.locator("header").innerText()).includes("Solflare"));
+console.log("picker opened:", (await p.getByRole("banner").innerText()).includes("Solflare"));
+// Client-side navigation into wallet pages (no prefetch): the wallet stack still loads.
+await p.goto(`${site}/about`, { waitUntil: "networkidle" });
+await p.getByRole("link", { name: "My calls" }).click();
+await p.waitForURL(/my-calls/);
+await p.getByRole("main").getByRole("button", { name: "Connect wallet" }).first().waitFor({ timeout: 15000 });
+console.log("about -> My calls via nav: wallet panel ready");
+await p.goto(`${site}/`, { waitUntil: "networkidle" });
+await p.getByRole("link", { name: /Practice/ }).first().click();
+await p.waitForURL(/\/call\//);
+await p.getByText("Back the pick").first().waitFor({ timeout: 15000 });
+console.log("home -> practice call via card: action panel ready");
 console.log("page errors:", errs.length ? errs : "none");
 await b.close();

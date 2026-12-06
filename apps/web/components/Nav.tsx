@@ -19,7 +19,7 @@ export function Nav() {
           const active = href === "/" ? path === "/" || path.startsWith("/call") : path.startsWith(href);
           return (
             <li key={href}>
-              <Link href={href} aria-current={active ? "page" : undefined} className={`inline-flex min-h-10 items-center rounded-[var(--radius-control)] px-2 sm:px-3 ${active ? "bg-paper font-medium text-ink" : "text-muted hover:text-ink"}`}>
+              <Link href={href} prefetch={href === "/my-calls" ? false : undefined} aria-current={active ? "page" : undefined} className={`inline-flex min-h-10 items-center rounded-[var(--radius-control)] px-2 sm:px-3 ${active ? "bg-paper font-medium text-ink" : "text-muted hover:text-ink"}`}>
                 {label}
               </Link>
             </li>

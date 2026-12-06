@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { serif } from "@/app/serif";
 import { getMarket, listCalls, type MarketView } from "@/lib/server/chain";
 import { PickCard } from "@/components/PickCard";
 import { Icon } from "@/components/Icon";
@@ -30,7 +31,7 @@ export default async function Home() {
   const updated = new Date(now * 1000).toISOString().slice(11, 16);
 
   return (
-    <div className="space-y-14">
+    <div className={`space-y-14 ${serif.variable}`}>
       <section className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
           <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s money on the line.</h1>
@@ -90,7 +91,7 @@ export default async function Home() {
           <p className="text-xs font-medium text-stake-text">Case study</p>
           <h2 id="case-h" className="mt-1 font-serif text-3xl leading-tight">{CASE_STUDY.title}</h2>
           <p className="mt-3 text-muted">{CASE_STUDY.summary}</p>
-          <Link href={`/call/${CASE_STUDY.call}`} className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-medium underline">
+          <Link href={`/call/${CASE_STUDY.call}`} prefetch={false} className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-medium underline">
             Open the pick <Icon name="arrow" />
           </Link>
           <p className="mt-4 rounded-[var(--radius-control)] bg-stake-soft p-3 text-xs text-ink">{CASE_STUDY.note}</p>

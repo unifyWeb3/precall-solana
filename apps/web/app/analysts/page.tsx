@@ -88,7 +88,7 @@ export default async function Analysts() {
                     return (
                       <li key={c.call} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                         <span>
-                          <Link href={`/call/${c.call}`} className="font-medium underline">
+                          <Link href={`/call/${c.call}`} prefetch={false} className="font-medium underline">
                             {c.label}
                           </Link>
                           <span className="block text-xs text-muted">
