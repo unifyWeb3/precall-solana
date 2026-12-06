@@ -53,6 +53,11 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "bad wallet" }, { status: 400 });
   }
+  // Only a real wallet: an on-curve address that is either new or a plain system-owned account
+  // (never a program, PDA or token account).
+  if (!PublicKey.isOnCurve(wallet.toBytes())) return Response.json({ error: "not a wallet address" }, { status: 400 });
+  const info = await connection().getAccountInfo(wallet, "confirmed");
+  if (info && (info.executable || !info.owner.equals(SystemProgram.programId))) return Response.json({ error: "not a wallet address" }, { status: 400 });
   const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   if (Date.now() - (burst.get(ip) ?? 0) < 20_000) return Response.json({ error: "one request every 20 s" }, { status: 429, headers: { "cache-control": "no-store" } });
   burst.set(ip, Date.now());
@@ -87,9 +92,13 @@ export async function POST(req: Request) {
         new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: kp.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(`precall-faucet w=${w} ip=${tag}`) }),
       );
       tx.sign(kp);
-      const sig = await conn.sendRawTransaction(tx.serialize());
-      const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      out.sol = res.value.err ? { skipped: `SOL transfer failed: ${JSON.stringify(res.value.err)}` } : { amount: DRIP / LAMPORTS_PER_SOL, signature: sig };
+      try {
+        const sig = await conn.sendRawTransaction(tx.serialize());
+        const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+        out.sol = res.value.err ? { skipped: `SOL transfer failed: ${JSON.stringify(res.value.err)}` } : { amount: DRIP / LAMPORTS_PER_SOL, signature: sig };
+      } catch (e) {
+        out.sol = { skipped: `SOL transfer failed: ${(e as Error).message.split("\n")[0]!.slice(0, 120)}` };
+      }
     }
   }
   console.log(`faucet wallet=${w} usdc=${out.usdc?.signature ? "ok" : "no"} sol=${out.sol?.signature ? "ok" : (out.sol?.skipped ?? "no")}`);

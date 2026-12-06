@@ -34,6 +34,7 @@ export function TestFunds() {
             setMsg(parts.join(" · "));
             setLinks(l);
             setState(j.usdc?.signature || j.sol?.signature ? "done" : "error");
+            if (j.usdc?.signature || j.sol?.signature) window.dispatchEvent(new Event("precall:funds"));
           } catch (e) {
             setMsg((e as Error).message);
             setState("error");

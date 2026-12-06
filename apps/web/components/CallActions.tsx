@@ -30,6 +30,7 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [unlocked, setUnlocked] = useState<boolean | null>(null);
   const [usdc, setUsdc] = useState<number | null>(null);
+  const [sol, setSol] = useState<number | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -43,13 +44,19 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
   const refresh = useCallback(async () => {
     if (!publicKey) return;
     const call = new PublicKey(c.call);
-    const [u, bal] = await Promise.all([connection.getAccountInfo(unlockPda(call, publicKey)), connection.getTokenAccountBalance(getAssociatedTokenAddressSync(USDC_MINT, publicKey)).catch(() => null)]);
+    const [u, bal, lamports] = await Promise.all([connection.getAccountInfo(unlockPda(call, publicKey)), connection.getTokenAccountBalance(getAssociatedTokenAddressSync(USDC_MINT, publicKey)).catch(() => null), connection.getBalance(publicKey).catch(() => null)]);
     setUnlocked(Boolean(u));
     setUsdc(bal ? Number(bal.value.amount) / U : 0);
+    setSol(lamports === null ? null : lamports / 1e9);
   }, [publicKey, connection, c.call]);
   useEffect(() => {
     void refresh();
+    // TestFunds announces new funds so the balances (and the unlock button) update at once.
+    const onFunds = () => void refresh();
+    window.addEventListener("precall:funds", onFunds);
+    return () => window.removeEventListener("precall:funds", onFunds);
   }, [refresh]);
+  const needsFunds = publicKey !== null && usdc !== null && sol !== null && (usdc < c.unlockPrice / U || sol < 0.002);
 
   const send = async (what: string, ixs: TransactionInstruction[]) => {
     if (!publicKey) throw new Error("Connect a wallet first");
@@ -127,7 +134,7 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
       {!publicKey && <p className="mt-2 text-sm text-muted">Connect Solflare (Devnet), then press Get test funds at the top. Unlocking costs {c.unlockPrice / U} USDC.</p>}
       {publicKey && (
         <p className="num mt-1 text-sm text-muted">
-          Wallet balance: {usdc === null ? "–" : `${usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })} test USDC`} · {unlocked ? "you unlocked this call" : "not unlocked"}
+          Wallet balance: {usdc === null ? "–" : `${usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })} test USDC`} · {sol === null ? "–" : `${sol.toFixed(3)} SOL`} · {unlocked ? "you unlocked this call" : "not unlocked"}
         </p>
       )}
 
@@ -138,9 +145,12 @@ export function CallActions({ c, legs, marketResolved, marketEnd }: { c: CallVie
             unlocked ? (
               <p className="text-sm text-win">✓ Unlocked. If this call loses, the bond pays you back: your 1 USDC plus up to 1 USDC more.</p>
             ) : (
-              <button disabled={!publicKey || !!busy} onClick={unlock} className="mt-1 rounded-md bg-pitch px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-                {busy === "Unlocking" ? "Unlocking…" : `Unlock for ${c.unlockPrice / U} USDC`}
-              </button>
+              <>
+                <button disabled={!publicKey || !!busy || needsFunds} onClick={unlock} className="mt-1 rounded-md bg-pitch px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+                  {busy === "Unlocking" ? "Unlocking…" : `Unlock for ${c.unlockPrice / U} USDC`}
+                </button>
+                {needsFunds && <p className="mt-1 text-sm text-warn">This wallet needs test funds first: press Get test funds at the top (USDC to unlock, a little SOL for fees).</p>}
+              </>
             )
           ) : (
             <p className="text-sm text-muted">Unlocks closed at kickoff.</p>
