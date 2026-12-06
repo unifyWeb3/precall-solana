@@ -16,3 +16,18 @@ import { heartbeatMemo } from "../src/runtime/publicHeartbeat.ts";
 test("public heartbeat memo: tick and time only", () => {
   assert.equal(heartbeatMemo(42, new Date("2026-12-06T20:30:05.123Z")), "precall-heartbeat v1 tick=42 at=2026-12-06T20:30:05Z");
 });
+
+import os from "node:os";
+import fs from "node:fs";
+import path from "node:path";
+import { Keypair } from "@solana/web3.js";
+import { publicHeartbeat } from "../src/runtime/publicHeartbeat.ts";
+test("public heartbeat: a hung RPC is cut off, and is not retried within 10 min", async () => {
+  const stateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hb-")), "state.json");
+  const never = () => new Promise(() => {});
+  const hung = { getLatestBlockhash: never, sendTransaction: never, sendRawTransaction: never, confirmTransaction: never } as never;
+  const t0 = Date.now();
+  await assert.rejects(publicHeartbeat({ connection: hung, signer: Keypair.generate(), tick: 1, timeoutMs: 200, stateFile }), /skipped/);
+  assert.ok(Date.now() - t0 < 2000);
+  assert.equal(await publicHeartbeat({ connection: hung, signer: Keypair.generate(), tick: 2, timeoutMs: 200, stateFile }), "not due");
+});

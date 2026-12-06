@@ -241,6 +241,6 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
   });
 
   // 13) Public heartbeat memo (every 10 min) for the web's /status page.
-  await job("public-heartbeat", async () => publicHeartbeat({ connection, relayer: loadKey("relayer"), tick: opts.tick }));
+  await job("public-heartbeat", async () => publicHeartbeat({ connection, signer: loadKey("heartbeat"), tick: opts.tick }));
   return jobs;
 }

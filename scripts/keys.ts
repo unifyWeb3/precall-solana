@@ -17,6 +17,7 @@ export const KEY_NAMES = [
   "desk-test-a", // E2E test-market desks only: keep test calls out of the real desks' records
   "desk-test-b",
   "precall-program",
+  "heartbeat", // signs only the worker's public heartbeat memo (every 10 min); holds a little devnet SOL for fees
   "web-faucet", // devnet only: the site's "Get test funds" SOL drip; its secret goes to Vercel (server-only), holds <= ~1 SOL
 ] as const;
 export type KeyName = (typeof KEY_NAMES)[number];

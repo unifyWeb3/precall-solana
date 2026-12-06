@@ -45,6 +45,7 @@ export const HOUSE_WALLETS = new Set([
   "8fDz5cpfEwVdeiJ7TPfhD6gKHhkRSvDbxJR8UWbB8hkH", // desk-test-a
   "A48BmJSpyacVKbW2KoRKHidSyhRvBm89v54HqGSRGxUC", // desk-test-b
   "HJr8avLtgVaf9unEDUgGbqTfGbmZGtZrhPjfRQSQwa4N", // relayer
+  "BkaejkGmXahTfhEVkUuiqEkNBgZwtrgRqAZVsFPAjgs6", // heartbeat (worker's public heartbeat memo only)
   "4QkKeqYQi2Ct728CSb67XdJMTYE1WFYDPYwvFNgiWvZW", // resolver
   "9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN", // treasury
   "AM3HyswRdhBUi2tZzBdEkqK3NL41HNSDFG9Sa3BMFJmC", // upgrade-authority
@@ -55,7 +56,8 @@ export const HOUSE_WALLETS = new Set([
   "AxAzJqD3rc261a51pWEy1muxwGCgMWvdjrGSdjEVcNP2", // web-smoke-d
   "HvETxb28ZudADuiTJSGAsqqRQASUu92GR987gqnuG2sp", // fresh-run-1 (scripts/debug/fresh-wallet-run.ts, 2026-12-06)
 ]);
-export const RELAYER = new PublicKey("HJr8avLtgVaf9unEDUgGbqTfGbmZGtZrhPjfRQSQwa4N");
+/** Signs only the worker's public heartbeat memo (every 10 min). Before 2026-12-06 21:10Z the relayer signed it. */
+export const HEARTBEAT_KEY = new PublicKey("BkaejkGmXahTfhEVkUuiqEkNBgZwtrgRqAZVsFPAjgs6");
 export const TREASURY = new PublicKey("9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN");
 export const WEB_FAUCET = new PublicKey("F5iefEZfmC3ppBTPFDokzBDSSnqr2ukR3YWCwdCXV17b");
 

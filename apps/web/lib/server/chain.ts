@@ -5,7 +5,7 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "@precall/sdk/idl/precall.json" with { type: "json" };
 import { readLegPrices } from "@precall/sdk/src/pmAmmOps.ts";
-import { ALL_DESKS, DESKS, PM_AMM_PROGRAM_ID, RELAYER, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
+import { ALL_DESKS, DESKS, PM_AMM_PROGRAM_ID, HEARTBEAT_KEY, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -236,9 +236,9 @@ export async function getClosingPrices(group: string): Promise<{ prices: [number
   return null;
 }
 
-/** The worker's latest public heartbeat memo (relayer, every 10 min): when it last ran, on chain. */
+/** The worker's latest public heartbeat memo (dedicated heartbeat key, every 10 min): when it last ran, on chain. */
 export async function getHeartbeat(): Promise<{ tick: number; at: number; signature: string } | null> {
-  const sigs = await connection().getSignaturesForAddress(RELAYER, { limit: 100 }, "confirmed");
+  const sigs = await connection().getSignaturesForAddress(HEARTBEAT_KEY, { limit: 20 }, "confirmed");
   for (const s of sigs) {
     const m = !s.err && s.memo ? /precall-heartbeat v1 tick=(\d+) at=(\S+)/.exec(s.memo) : null;
     if (m) return { tick: Number(m[1]), at: s.blockTime ?? Math.floor(Date.parse(m[2]!) / 1000), signature: s.signature };
