@@ -65,7 +65,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
             </span>
           )}
           <span>
-            By the <Term k="analyst">{analystName(c.deskName)}</Term>
+            {practice ? "Practice analyst (test market)" : <>By the <Term k="analyst">{analystName(c.deskName)}</Term></>}
           </span>
         </p>
         {!settled && now >= c.lockTs && <p className="text-sm text-muted">{s.detail}</p>}
@@ -168,6 +168,12 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
                   . {c.revealed ? "It was revealed after kickoff and the program checked it against the fingerprint before accepting it." : "It is revealed after kickoff; the program rejects any reveal that doesn't match."}
                 </p>
               </div>
+              {practice ? (
+                <div>
+                  <h3 className="font-medium">Practice pick</h3>
+                  <p className="mt-1 text-muted">No AI analysis and no quality checks: this is a test market with a fixed pick, so you can try unlocking and backing with free test money. It is never counted with real picks, and its pick is not a forecast.</p>
+                </div>
+              ) : (
               <div>
                 <h3 className="font-medium">
                   <Term k="checks" /> {g !== null && <span className="num font-normal text-muted">({g.length} of 4 passed)</span>}
@@ -188,6 +194,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
                 </ul>
                 {g === null && <p className="mt-1 text-xs text-muted">The check results are kept on the live pick account, which is closed after settlement; a pick is only ever published with all four passed.</p>}
               </div>
+              )}
               {result && (
                 <div>
                   <h3 className="font-medium">Result sources</h3>

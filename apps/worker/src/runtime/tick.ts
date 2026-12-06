@@ -13,6 +13,7 @@ import { DESK_GATES } from "../council/gates.config.ts";
 import { sweep } from "../jobs/sweep.ts";
 import { demoUnlocks, resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
 import { overdueWithdrawals, withdrawGroup } from "../crank/withdraw.ts";
+import { publicHeartbeat } from "./publicHeartbeat.ts";
 import { backfillViews, topUpDesks, topUpWebFaucet } from "../crank/view.ts";
 import { loadRegistry } from "../results/registry.ts";
 import type { KeyName } from "../../../../scripts/keys.ts";
@@ -238,5 +239,8 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     writeHeartbeat({ last_tick_at: new Date().toISOString(), tick: opts.tick, holder: lease.holder, jobs, next_deadlines: next });
     return `next: ${next.map((d) => `${d.kind} ${d.at.slice(11, 16)}Z`).join(", ") || "none"}`;
   });
+
+  // 13) Public heartbeat memo (every 10 min) for the web's /status page.
+  await job("public-heartbeat", async () => publicHeartbeat({ connection, relayer: loadKey("relayer"), tick: opts.tick }));
   return jobs;
 }

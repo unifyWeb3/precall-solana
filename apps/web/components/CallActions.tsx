@@ -7,7 +7,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 import type { CallView } from "@/lib/server/chain";
-import { DESKS, OUTCOMES, PM_AMM_PROGRAM_ID, U, USDC_MINT, deskPda, pickMessage, unlockPda } from "@/lib/config";
+import { ALL_DESKS, OUTCOMES, PM_AMM_PROGRAM_ID, TREASURY, U, USDC_MINT, deskPda, pickMessage, unlockPda } from "@/lib/config";
 import { claimUnlockerIxs, tailIxs, unlockIxs } from "@/lib/tx";
 import { edgePts } from "@/lib/score";
 import { WITHDRAW_AFTER_LOCK_SECS } from "@/lib/status";
@@ -28,7 +28,6 @@ interface Pick {
   gates: { pass: boolean; confidence: number | null; edgePts: number | null } | null;
 }
 const MIN_SOL = 0.002;
-const FEE = 0.02; // pm-AMM swap fee on the USDC leg
 const ROLE: Record<string, string> = { context: "Context", quant: "Odds", form: "Form", skeptic: "Skeptic", squad: "Squads" };
 
 const btnPrimary = "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-ink px-4 text-sm font-medium text-white disabled:opacity-50";
@@ -104,7 +103,7 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
   };
 
   const call = new PublicKey(c.call);
-  const desk = deskPda(DESKS.find((d) => d.id === c.deskId)!.authority);
+  const desk = deskPda(ALL_DESKS.find((d) => d.id === c.deskId)!.authority);
   const open = now < c.lockTs;
   const knownPick = pick?.outcome ?? c.revealedOutcome;
   const tradingOpen = !marketResolved && prices !== null && now < c.lockTs + WITHDRAW_AFTER_LOCK_SECS && now < marketEnd;
@@ -127,37 +126,41 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
       await showPick();
     });
 
-  // Order ticket: an exact quote by simulating the real trade for this wallet; otherwise an estimate at the current price.
+  // Order ticket: the quote is a simulation of the real trade (nothing is signed or sent). It runs as
+  // this wallet when it holds enough test USDC, otherwise as the treasury's public address, which
+  // always does: same market, same amount, same result. A price-only estimate would ignore price impact.
   const amt = Number(amount);
   const amtOk = Number.isFinite(amt) && amt >= 1 && amt <= 1000;
   const pickPrice = knownPick !== null && knownPick !== undefined && prices ? prices[knownPick]! : null;
   useEffect(() => {
     setQuote(null);
-    if (!publicKey || !tradingOpen || knownPick === null || knownPick === undefined || !legs[knownPick] || !amtOk || usdc === null || usdc < amt) return;
+    if (!tradingOpen || knownPick === null || knownPick === undefined || !legs[knownPick] || !amtOk) return;
     let stop = false;
     const t = setTimeout(async () => {
       try {
+        const as = publicKey && usdc !== null && usdc >= amt ? publicKey : TREASURY;
         const leg = legs[knownPick]!;
-        const ata = yesAta(leg, publicKey);
-        const ixs = await tailIxs(connection, publicKey, new PublicKey(leg), Math.round(amt * U));
+        const ata = yesAta(leg, as);
+        const preInfo = await connection.getAccountInfo(ata);
+        const pre = preInfo && preInfo.data.length >= 72 ? Number(Buffer.from(preInfo.data).readBigUInt64LE(64)) / U : 0;
+        const ixs = await tailIxs(connection, as, new PublicKey(leg), Math.round(amt * U));
         const { blockhash } = await connection.getLatestBlockhash("confirmed");
-        const vtx = new VersionedTransaction(new TransactionMessage({ payerKey: publicKey, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
+        const vtx = new VersionedTransaction(new TransactionMessage({ payerKey: as, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
         const sim = await connection.simulateTransaction(vtx, { sigVerify: false, replaceRecentBlockhash: true, accounts: { encoding: "base64", addresses: [ata.toBase58()] } });
         const acc = sim.value.accounts?.[0];
         if (stop || sim.value.err || !acc) return;
         const post = Number(Buffer.from(acc.data[0], "base64").readBigUInt64LE(64)) / U;
-        setQuote({ amt, shares: post - (held?.[knownPick] ?? 0) });
+        setQuote({ amt, shares: post - pre });
       } catch {
-        /* keep the estimate */
+        /* no quote: the ticket shows a dash */
       }
     }, 400);
     return () => {
       stop = true;
       clearTimeout(t);
     };
-  }, [publicKey, tradingOpen, knownPick, legs, amt, amtOk, usdc, held, connection, yesAta]);
-  const shares = quote && quote.amt === amt ? quote.shares : pickPrice ? (amt * (1 - FEE)) / pickPrice : null;
-  const exact = Boolean(quote && quote.amt === amt);
+  }, [publicKey, tradingOpen, knownPick, legs, amt, amtOk, usdc, connection, yesAta]);
+  const shares = quote && quote.amt === amt ? quote.shares : null;
   const back = () =>
     run("back", async () => {
       if (knownPick === null || knownPick === undefined) throw new Error("Unlock to see the pick first.");
@@ -323,8 +326,8 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
                 <dd>{amtOk ? `${amt} USDC` : "–"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-muted">Shares {exact ? "" : "(estimate)"}</dt>
-                <dd>{amtOk && shares !== null ? shares.toFixed(2) : "–"}</dd>
+                <dt className="text-muted">Shares</dt>
+                <dd>{amtOk && shares !== null ? shares.toFixed(2) : amtOk ? "…" : "–"}</dd>
               </div>
               <div className="flex justify-between text-base font-semibold">
                 <dt>If {OUTCOMES[knownPick]} wins</dt>
@@ -335,7 +338,7 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
                 <dd>0 USDC</dd>
               </div>
             </dl>
-            <p className="text-xs text-muted">{exact ? "Quote from a simulated trade with your wallet. " : "Estimate at the current price, before price impact. "}Includes the 2% market fee.</p>
+            <p className="text-xs text-muted">Quoted by simulating this exact trade on the market, including price impact and the 2% market fee. Average price {amtOk && shares ? `${Math.round((amt / shares) * 100)}¢` : "–"} a share.</p>
             <button onClick={back} disabled={!!busy || !amtOk} className={btnPrimary}>
               {busy === "back" ? "Confirm in your wallet…" : `Back ${OUTCOMES[knownPick]} for ${amtOk ? amt : "–"} USDC`}
             </button>

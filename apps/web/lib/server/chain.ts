@@ -5,7 +5,7 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "@precall/sdk/idl/precall.json" with { type: "json" };
 import { readLegPrices } from "@precall/sdk/src/pmAmmOps.ts";
-import { DESKS, PM_AMM_PROGRAM_ID, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
+import { ALL_DESKS, DESKS, PM_AMM_PROGRAM_ID, RELAYER, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -85,7 +85,7 @@ export async function listCalls(opts: { all?: boolean } = {}): Promise<CallView[
   const p = program();
   const out = new Map<string, CallView>();
   const pm = PmAmmClient.readOnly(connection(), PM_AMM_PROGRAM_ID, USDC_MINT);
-  for (const d of DESKS) {
+  for (const d of opts.all ? ALL_DESKS : DESKS) {
     const desk = deskPda(d.authority).toBase58();
     const [calls, records] = await Promise.all([p.account.call.all([{ memcmp: { offset: 8, bytes: desk } }]), p.account.callRecord.all([{ memcmp: { offset: 8 + 32, bytes: desk } }])]);
     for (const r of records) out.set(r.account.call.toBase58(), fromRecord(r.account, r.account.call.toBase58(), d.id, d.name));
@@ -138,7 +138,7 @@ export async function getCall(id: string): Promise<CallView | null> {
   } catch {
     return null;
   }
-  const all = await listCalls();
+  const all = await listCalls({ all: true });
   return all.find((c) => c.call === key.toBase58()) ?? null;
 }
 
@@ -232,6 +232,16 @@ export async function getClosingPrices(group: string): Promise<{ prices: [number
     if (s.err || !s.memo) continue;
     const m = new RegExp(`precall-close v1 group=${group} p=(\\d+),(\\d+),(\\d+) t=(\\d+)`).exec(s.memo);
     if (m) return { prices: [Number(m[1]) / 10_000, Number(m[2]) / 10_000, Number(m[3]) / 10_000], ts: Number(m[4]), signature: s.signature };
+  }
+  return null;
+}
+
+/** The worker's latest public heartbeat memo (relayer, every 10 min): when it last ran, on chain. */
+export async function getHeartbeat(): Promise<{ tick: number; at: number; signature: string } | null> {
+  const sigs = await connection().getSignaturesForAddress(RELAYER, { limit: 100 }, "confirmed");
+  for (const s of sigs) {
+    const m = !s.err && s.memo ? /precall-heartbeat v1 tick=(\d+) at=(\S+)/.exec(s.memo) : null;
+    if (m) return { tick: Number(m[1]), at: s.blockTime ?? Math.floor(Date.parse(m[2]!) / 1000), signature: s.signature };
   }
   return null;
 }

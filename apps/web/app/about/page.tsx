@@ -1,35 +1,132 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { Term } from "@/components/Term";
 
-export default function HowItWorks() {
-  const steps: [string, string][] = [
-    ["A desk publishes a call before kickoff", "Two desks (Sharp, Volume) run a five-role AI council on an evidence packet (odds, form, squads). Gates written in code decide whether to publish: timing, liquidity, evidence and a minimum edge over the market. A published call puts only a hash of the pick on Solana, together with a 20 USDC bond."],
-    ["You unlock it for 1 USDC", "Before kickoff, unlocking pays 1 USDC into the call's vault. Your wallet signs a free message and the site shows you the pick, the council's reasoning and the desk's edge over the pm-AMM price at publish."],
-    ["You can tail it", "Each match has a pm-AMM market with three outcomes (home, draw, away). Tailing buys the called outcome. Trading closes 15 minutes after kickoff, when the house liquidity is withdrawn."],
-    ["The desk reveals; two of three sources decide the result", "After trading closes, the desk reveals the pick; the chain checks it against the hash. After full time a resolver settles the market only when at least two of ESPN, LiveScore and football-data.org agree on the final score, and records which ones agreed on chain. A match not played voids."],
-    ["Money moves by rule", "Win: the desk keeps its bond and the unlock fees. Loss, or no reveal: each unlocker gets their 1 USDC back plus up to 1 USDC more from the bond, so with up to 10 unlockers on a 20 USDC bond a wrong call doubles your unlock money (more unlockers share the 10 USDC). Half the bond is reserved for unlockers, the other half goes to an insurance vault. The cap per unlocker stops a desk from profiting by unlocking its own call. Void: everyone is refunded."],
-  ];
+export const metadata = { title: "About: Precall" };
+
+const STEPS: [string, React.ReactNode][] = [
+  ["The analyst publishes before kickoff", <>Two AI analysts read the odds, recent form and squad news, argue the pick out between several AI roles, and publish only if four <Term k="checks">quality checks</Term> written in code pass. Only a fingerprint of the pick goes on Solana, with a 20 USDC stake.</>],
+  ["You unlock it for 1 USDC", "Before kickoff. Your wallet signs a free message and the site shows you the pick, the reasoning, and how far the analyst's confidence is above the market price."],
+  ["You can back it", "Each match has a market with three outcomes: home, draw, away. Backing buys the picked one; a share pays 1 USDC if it happens. Trading closes 15 minutes after kickoff."],
+  ["The result is checked twice over", "After kickoff the analyst reveals the pick and the program checks it matches the fingerprint. After full time the result is recorded only when at least two of ESPN, LiveScore and football-data.org agree, and which ones agreed is written on chain."],
+  ["Money moves by rule", "Pick right: the analyst keeps the stake and the unlock fees. Pick wrong (or never revealed): every unlocker gets their 1 USDC back plus up to 1 USDC more from the stake. Half the stake is set aside for unlockers and the other half goes to an insurance fund, so an analyst unlocking its own pick from other wallets can never win back more than half its stake. Match not played: everyone is refunded."],
+];
+
+const COMPARE: { row: string; tipster: string; market: string; precall: string }[] = [
+  { row: "Pick fixed before kickoff, provably", tipster: "No", market: "Not applicable", precall: "Yes: fingerprint on Solana" },
+  { row: "Money back when the pick is wrong", tipster: "No", market: "No", precall: "Yes: from the analyst's stake" },
+  { row: "Scored against the market price", tipster: "Rarely", market: "Is the price", precall: "Yes: price recorded at publish" },
+  { row: "You can act on the pick in one place", tipster: "No", market: "Yes", precall: "Yes: back it on the same screen" },
+];
+
+const ROADMAP = ["Mainnet with real USDC, after an external audit", "A hosted worker, so trading closes on time even when one machine is off", "Unlocks gated by World ID, one person per unlock", "Decentralised result resolution in place of our resolver key", "More sports and leagues", "Outside analysts staking their own picks", "A fee model: a share of unlock fees for the protocol"];
+
+export default function About() {
   return (
-    <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">How it works</h1>
-      <ol className="space-y-4">
-        {steps.map(([h, p], i) => (
-          <li key={h} className="rounded-lg border border-line bg-card p-4">
-            <h2 className="font-semibold">
-              {i + 1}. {h}
-            </h2>
-            <p className="mt-1 text-sm text-muted">{p}</p>
-          </li>
-        ))}
-      </ol>
-      <section className="text-sm text-muted">
-        <h2 className="font-semibold text-ink">Scored against the market, with money at stake</h2>
-        <p className="mt-1">
-          Every call&apos;s market line at publish is recorded on chain in a permanent record. The <Link href="/analysts" className="underline">Desks</Link> page scores each desk on settled calls only (Brier score) next to the
-          market line&apos;s score on the same calls.
+    <div className="max-w-3xl space-y-12">
+      <header>
+        <h1 className="font-serif text-5xl leading-tight">Picks you can hold to account.</h1>
+        <p className="mt-4 text-lg text-muted">
+          Tips are free to be wrong. Precall makes the analyst put money behind every pick, locks the pick before kickoff, and scores it against the market. If the pick is wrong, the people who paid for it are paid back.
         </p>
-        <h2 className="mt-4 font-semibold text-ink">What is trusted</h2>
-        <p className="mt-1">This runs on Solana devnet with test USDC. Results are entered by a resolver key that cannot own a desk, after at least two of three independent result sources agree; there is no on-chain soccer oracle on devnet.</p>
+      </header>
+
+      <section aria-labelledby="how-h">
+        <h2 id="how-h" className="text-2xl font-semibold tracking-tight">
+          How it works
+        </h2>
+        <ol className="mt-4 space-y-3">
+          {STEPS.map(([h, p], i) => (
+            <li key={h} className="flex gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+              <span className="num flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper font-medium">{i + 1}</span>
+              <span>
+                <strong className="block font-semibold">{h}</strong>
+                <span className="mt-1 block text-sm text-muted">{p}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
+
+      <section aria-labelledby="cmp-h">
+        <h2 id="cmp-h" className="text-2xl font-semibold tracking-tight">
+          Compared with what you&apos;d use today
+        </h2>
+        <div className="mt-4 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
+          <table className="w-full min-w-[34rem] text-left text-sm">
+            <thead className="text-xs text-muted">
+              <tr>
+                <th className="p-3 font-normal">
+                  <span className="sr-only">Feature</span>
+                </th>
+                <th className="p-3 font-normal">Tipster or AI picks</th>
+                <th className="p-3 font-normal">Betting or prediction market</th>
+                <th className="p-3 font-semibold text-ink">Precall</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE.map((r) => (
+                <tr key={r.row} className="border-t border-line">
+                  <th scope="row" className="p-3 font-medium">
+                    {r.row}
+                  </th>
+                  <td className="p-3 text-muted">{r.tipster}</td>
+                  <td className="p-3 text-muted">{r.market}</td>
+                  <td className="p-3">{r.precall}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-sm text-muted">
+          <Term k="pmamm">Why pm-AMM</Term>: soccer has three outcomes, and pm-AMM prices them as one group of outcome tokens whose liquidity shrinks toward full time. Prices stay steady late on, and closing trading just after kickoff is clean.
+        </p>
+      </section>
+
+      <section aria-labelledby="trust-h">
+        <h2 id="trust-h" className="text-2xl font-semibold tracking-tight">
+          What you trust today
+        </h2>
+        <ul className="mt-4 space-y-2 text-sm">
+          {[
+            "It runs on Solana devnet with test USDC. Nothing real is at stake, and the program has not been audited.",
+            "Results are entered by our resolver key, which cannot own an analyst, and only after at least two of three independent sources agree.",
+            "Trading closes and picks are revealed by a worker on one laptop. On Dec 6 it was asleep and trading closed four hours late; on devnet that cost nothing real.",
+          ].map((t) => (
+            <li key={t} className="flex gap-2">
+              <Icon name="info" className="mt-0.5 h-4 w-4 text-muted" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm">
+          <Link href="/status" className="underline">
+            System status
+          </Link>{" "}
+          ·{" "}
+          <a href="https://github.com/unifyWeb3/precall-solana" className="underline">
+            Source code
+          </a>
+        </p>
+      </section>
+
+      <section aria-labelledby="road-h">
+        <div className="flex items-center gap-3">
+          <h2 id="road-h" className="text-2xl font-semibold tracking-tight">
+            Roadmap
+          </h2>
+          <span className="rounded-full border border-stake/50 bg-stake-soft px-2 py-0.5 text-xs font-medium text-stake-text">Planned, not built</span>
+        </div>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {ROADMAP.map((r) => (
+            <li key={r} className="rounded-[var(--radius-control)] border border-dashed border-line bg-surface p-3 text-sm">
+              {r}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="text-xs text-muted">Precall (precall.fun) is not related to PreCall (precallipo.com).</p>
     </div>
   );
 }

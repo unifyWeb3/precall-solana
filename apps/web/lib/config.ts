@@ -13,6 +13,10 @@ export const DESKS = [
   { id: "sharp", name: "Sharp", authority: new PublicKey("76jZP4WfZPF6Y1Wt1o1Azr84b2q3Gf1qmEZATkTnofgE"), policy: "Strict: at least 6 pts edge over the market line and 40%+ confidence." },
   { id: "volume", name: "Volume", authority: new PublicKey("5jten1eo4C5dULzyn8p4jNaaaZNPx9YsSScUhULRQYmq"), policy: "Looser: at least 3 pts edge and 35%+ confidence; same evidence, timing and liquidity gates." },
 ] as const;
+/** The practice analyst (desk-test-a): publishes only "Practice (not a real match)" picks on test markets. Never counted as real. */
+export const PRACTICE_DESK = { id: "practice", name: "Practice", authority: new PublicKey("8fDz5cpfEwVdeiJ7TPfhD6gKHhkRSvDbxJR8UWbB8hkH"), policy: "Practice picks on test markets only." } as const;
+/** Every desk whose picks can be shown; real records and scores use DESKS only. */
+export const ALL_DESKS = [...DESKS, PRACTICE_DESK] as const;
 /** pm-AMM market authority for our groups (the resolver key). */
 export const RESOLVER = new PublicKey("4QkKeqYQi2Ct728CSb67XdJMTYE1WFYDPYwvFNgiWvZW");
 
@@ -51,7 +55,9 @@ export const HOUSE_WALLETS = new Set([
   "6wH3fVGQFGp71SeD2thPX7ZJwpfi6YT23nCNrWGPYZUu", // web-smoke-b
   "9M5Ns46uqXxRRoqa6RTSXs4jJt9UKsw2aanRjax9fdiK", // web-smoke-c
   "AxAzJqD3rc261a51pWEy1muxwGCgMWvdjrGSdjEVcNP2", // web-smoke-d
+  "HvETxb28ZudADuiTJSGAsqqRQASUu92GR987gqnuG2sp", // fresh-run-1 (scripts/debug/fresh-wallet-run.ts, 2026-12-06)
 ]);
+export const RELAYER = new PublicKey("HJr8avLtgVaf9unEDUgGbqTfGbmZGtZrhPjfRQSQwa4N");
 export const TREASURY = new PublicKey("9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN");
 export const WEB_FAUCET = new PublicKey("F5iefEZfmC3ppBTPFDokzBDSSnqr2ukR3YWCwdCXV17b");
 

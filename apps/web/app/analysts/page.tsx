@@ -1,90 +1,113 @@
 import Link from "next/link";
 import { listCalls, listDesks } from "@/lib/server/chain";
-import { brier, fmtUsdc, versusLine } from "@/lib/score";
+import { brier, versusLine } from "@/lib/score";
+import { OUTCOMES } from "@/lib/config";
+import { analystName, cents, payoutIfWrong, usd } from "@/lib/copy";
+import { Chip } from "@/components/Chip";
+import { Term } from "@/components/Term";
+import { LocalTime } from "@/components/Countdown";
+import { statusText } from "@/lib/status";
 
 export const revalidate = 30;
+export const metadata = { title: "Analysts: Precall" };
 
-const pct = (x: number | null, d = 1) => (x === null ? "–" : `${(x * 100).toFixed(d)}`);
-
-export default async function Desks() {
+export default async function Analysts() {
   const [desks, calls] = await Promise.all([listDesks(), listCalls()]);
+  const now = Math.floor(Date.now() / 1000);
   return (
-    <div className="space-y-6">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold">Desks</h1>
-        <p className="mt-2 text-sm text-muted">
-          Two desks run the same council and the same evidence, timing and liquidity gates; only their confidence and edge minimums differ. Each is scored on settled calls only, against the pm-AMM market price at the moment it
-          published. Brier score: 0 is perfect, 0.25 is a coin flip on a 50% call; lower is better. A desk beats the market when its Brier is lower than the market line&apos;s on the same calls.
+    <div className="space-y-8">
+      <header className="max-w-3xl">
+        <h1 className="text-3xl font-semibold tracking-tight">Analysts</h1>
+        <p className="mt-2 text-muted">
+          Two <Term k="analyst">AI analysts</Term> use the same models, evidence and <Term k="checks">quality checks</Term>. Sharp publishes only when it sees a large edge over the market; Volume accepts a smaller one, so it publishes more. Both
+          are scored only on settled picks, against the market price at the moment they published.
         </p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-2">
         {desks.map((d) => {
-          const mine = calls.filter((c) => c.deskId === d.id);
+          const mine = calls.filter((c) => c.deskId === d.id).sort((x, y) => y.lockTs - x.lockTs);
           const settled = mine.filter((c) => c.result !== "none");
           const v = versusLine(settled.map((c) => ({ confidenceBps: c.confidenceBps, line: c.line, pick: c.revealedOutcome, resolved: c.resolvedOutcome })));
-          const beat = v.deskBrier !== null && v.marketBrier !== null ? v.deskBrier < v.marketBrier : null;
+          const paidBack = settled.reduce((a, c) => a + (c.result === "loss" || c.result === "noReveal" ? payoutIfWrong(c.bond, c.unlockPrice, c.unlockCount).total * c.unlockCount : c.result === "void" ? c.unlockPrice * c.unlockCount : 0), 0);
+          const right = d.wins;
+          const wrong = d.losses;
           return (
-            <section key={d.id} aria-labelledby={`d-${d.id}`} className="rounded-lg border border-line bg-card p-4">
-              <h2 id={`d-${d.id}`} className="text-lg font-semibold">{d.name}</h2>
-              <p className="text-sm text-muted">{d.policy}</p>
-              <dl className="num mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                <dt className="text-muted">Calls published</dt>
-                <dd>{mine.length}</dd>
-                <dt className="text-muted">Settled W / L (incl. no reveal) / void</dt>
-                <dd>
-                  {d.wins} / {d.losses} / {d.voids}
-                </dd>
-                <dt className="text-muted">Brier (desk, on chain)</dt>
-                <dd>{d.brierBps === null ? "– (no settled calls yet)" : (d.brierBps / 10_000).toFixed(3)}</dd>
-                <dt className="text-muted">Brier (market line, same calls)</dt>
-                <dd>{v.marketBrier === null ? "–" : v.marketBrier.toFixed(3)}</dd>
-                <dt className="text-muted">vs market line</dt>
-                <dd>{beat === null ? "– (needs settled calls with a recorded line)" : beat ? `Beat the line on ${v.n} call${v.n === 1 ? "" : "s"}` : `Behind the line on ${v.n} call${v.n === 1 ? "" : "s"}`}</dd>
-                <dt className="text-muted">Average edge at publish</dt>
-                <dd>{v.avgEdge === null ? "–" : `${v.avgEdge >= 0 ? "+" : ""}${v.avgEdge.toFixed(1)} pts`}</dd>
-                <dt className="text-muted">Bonded / slashed</dt>
-                <dd>
-                  {fmtUsdc(d.totalBonded)} / {fmtUsdc(d.totalSlashed)}
-                </dd>
+            <section key={d.id} aria-labelledby={`d-${d.id}`} className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
+              <h2 id={`d-${d.id}`} className="text-xl font-semibold">
+                {analystName(d.name)}
+              </h2>
+              <p className="mt-1 text-sm text-muted">{d.id === "sharp" ? "Publishes only with an edge of at least 6 points over the market." : "Publishes with an edge of at least 3 points over the market."}</p>
+
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs text-muted">Picks</dt>
+                  <dd className="figure text-2xl font-semibold">{mine.length}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Right / wrong</dt>
+                  <dd className="figure text-2xl font-semibold">
+                    {right} / {wrong}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-stake-text">Total staked</dt>
+                  <dd className="figure text-2xl font-semibold">{usd(d.totalBonded)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Paid back</dt>
+                  <dd className="figure text-2xl font-semibold">{usd(paidBack)}</dd>
+                </div>
               </dl>
+              <p className="mt-1 text-xs text-muted">USDC. Paid back = what unlockers were owed from the stake after wrong picks (and refunds when a match wasn&apos;t played).</p>
+
+              <div className="mt-4 rounded-[var(--radius-control)] bg-paper p-3 text-sm">
+                <p className="font-medium">
+                  <Term k="calibration" />
+                </p>
+                {v.deskBrier === null || v.marketBrier === null ? (
+                  <p className="mt-1 text-muted">No settled picks with a recorded market price yet.</p>
+                ) : (
+                  <p className="mt-1">
+                    <span className="figure">{v.deskBrier.toFixed(2)}</span> for the analyst vs <span className="figure">{v.marketBrier.toFixed(2)}</span> for the market on the same {v.n} pick{v.n === 1 ? "" : "s"}.{" "}
+                    <strong>{v.deskBrier < v.marketBrier ? "Better calibrated than the market so far." : "Not yet better than the market."}</strong> Lower is better; 0.25 is a coin flip. With {v.n} settled pick{v.n === 1 ? "" : "s"} this says very little.
+                  </p>
+                )}
+              </div>
+
               {mine.length > 0 && (
-                <table className="num mt-4 w-full text-left text-sm">
-                  <caption className="sr-only">{d.name}: every call against the market line</caption>
-                  <thead className="text-xs text-muted">
-                    <tr>
-                      <th className="py-1 font-normal">Match</th>
-                      <th className="px-2 font-normal">Result</th>
-                      <th className="px-2 font-normal">Desk</th>
-                      <th className="px-2 font-normal">Market</th>
-                      <th className="pl-2 font-normal">Brier d / m</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mine
-                      .slice()
-                      .sort((x, y) => y.lockTs - x.lockTs)
-                      .map((c) => {
-                        const pick = c.revealedOutcome;
-                        const mkt = c.line && pick !== null ? c.line[pick]! : null;
-                        const settledHit = c.result !== "none" && c.resolvedOutcome !== null && c.resolvedOutcome <= 2 && pick !== null ? pick === c.resolvedOutcome : null;
-                        return (
-                          <tr key={c.call} className="border-t border-line align-top">
-                            <td className="py-1 pr-2">
-                              <Link href={`/call/${c.call}`} className="underline">
-                                {c.label}
-                              </Link>
-                            </td>
-                            <td className="px-2">{c.result === "win" ? "✓ Win" : c.result === "loss" ? "✕ Loss" : c.result === "void" ? "Void" : c.result === "noReveal" ? "✕ No reveal" : "Open"}</td>
-                            <td className="px-2">{pct(c.confidenceBps / 10_000, 0)}%</td>
-                            <td className="px-2">{mkt === null ? <span className="text-muted">hidden</span> : `${pct(mkt, 1)}%`}</td>
-                            <td className="pl-2">{settledHit === null || mkt === null ? "–" : `${brier(c.confidenceBps / 10_000, settledHit).toFixed(3)} / ${brier(mkt, settledHit).toFixed(3)}`}</td>
-                          </tr>
-                        );
-                      })}
-                  </tbody>
-                </table>
+                <ul className="mt-4 divide-y divide-line border-t border-line">
+                  {mine.map((c) => {
+                    const s = statusText(c, now);
+                    const pick = c.revealedOutcome;
+                    const mkt = c.line && pick !== null ? c.line[pick]! : null;
+                    const hit = c.result !== "none" && c.resolvedOutcome !== null && c.resolvedOutcome <= 2 && pick !== null ? pick === c.resolvedOutcome : null;
+                    return (
+                      <li key={c.call} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                        <span>
+                          <Link href={`/call/${c.call}`} className="font-medium underline">
+                            {c.label}
+                          </Link>
+                          <span className="block text-xs text-muted">
+                            <LocalTime ts={c.lockTs} />
+                          </span>
+                        </span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {pick !== null ? (
+                            <span className="num text-xs text-muted">
+                              {OUTCOMES[pick]} · analyst {Math.round(c.confidenceBps / 100)}% · market {mkt !== null ? cents(mkt) : "–"}
+                              {hit !== null && mkt !== null && <> · score {brier(c.confidenceBps / 10_000, hit).toFixed(2)} vs {brier(mkt, hit).toFixed(2)}</>}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted">Pick hidden until after kickoff</span>
+                          )}
+                          <Chip tone={s.tone} label={s.label} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-              <p className="mt-2 text-xs text-muted">Desk = its confidence in its pick; Market = the pm-AMM price of that same pick when the call was published (from the on-chain record). Picks stay hidden until the desk reveals them after kickoff.</p>
             </section>
           );
         })}

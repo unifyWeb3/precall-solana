@@ -10,6 +10,8 @@ export interface Traction {
   listsFrom: string;
   real: { outside: Bucket; unknown: Bucket };
   own: Bucket;
+  /** Practice pick (test market) activity by wallets that are not ours: shown separately, never counted. */
+  practice: { outside: Bucket; unknown: Bucket };
   calls: { real: number; settled: number };
 }
 
@@ -27,6 +29,7 @@ export async function traction(): Promise<Traction> {
   const activity = await collectActivity(connection(), markets, { usdcMint: USDC_MINT.toBase58(), faucet: WEB_FAUCET.toBase58(), creator: RESOLVER.toBase58() });
   const real = classify(activity, lists, "real");
   const all = classify(activity, lists);
+  const practice = classify(activity, lists, "practice");
   const realCalls = calls.filter((c) => !/^REHEARSAL|TEST MARKET|^Practice/i.test(c.label));
-  return { pulledAt: Math.floor(Date.now() / 1000), listsFrom: snapshot.source, real: { outside: real.outside, unknown: real.unknown }, own: all.own, calls: { real: realCalls.length, settled: realCalls.filter((c) => c.result !== "none").length } };
+  return { pulledAt: Math.floor(Date.now() / 1000), listsFrom: snapshot.source, real: { outside: real.outside, unknown: real.unknown }, own: all.own, practice: { outside: practice.outside, unknown: practice.unknown }, calls: { real: realCalls.length, settled: realCalls.filter((c) => c.result !== "none").length } };
 }

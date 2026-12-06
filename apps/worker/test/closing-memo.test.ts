@@ -11,3 +11,8 @@ test("closing-price memo: bps per leg, parseable, small", () => {
   assert.equal(r[1], g);
   assert.ok(Buffer.byteLength(m) < 200);
 });
+
+import { heartbeatMemo } from "../src/runtime/publicHeartbeat.ts";
+test("public heartbeat memo: tick and time only", () => {
+  assert.equal(heartbeatMemo(42, new Date("2026-12-06T20:30:05.123Z")), "precall-heartbeat v1 tick=42 at=2026-12-06T20:30:05Z");
+});

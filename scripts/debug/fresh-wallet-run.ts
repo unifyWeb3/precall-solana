@@ -1,0 +1,70 @@
+// Fresh-wallet run of the visitor flow on a pick, with the web app's own transaction builders
+// (apps/web/lib/tx.ts) and the live site's /api/pick:
+//   new wallet -> SOL (0.03 from upgrade-authority) + test USDC (public pm-AMM faucet) -> unlock ->
+//   sign the pick message -> POST <site>/api/pick -> quote by simulation -> back 5 USDC -> compare.
+// The wallet is saved to keys/<name>.json and must be listed in HOUSE_WALLETS (own test activity).
+//   cd apps/worker && npx tsx --env-file=../../.env ../../scripts/debug/fresh-wallet-run.ts <call> <name> [site]
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { utils } from "@anchor-lang/core";
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionMessage, VersionedTransaction, sendAndConfirmTransaction } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PmAmmClient } from "@pm-amm/sdk";
+import { ALL_DESKS, PM_AMM_PROGRAM_ID, USDC_MINT, deskPda, pickMessage } from "../../apps/web/lib/config.ts";
+import { tailIxs, unlockIxs } from "../../apps/web/lib/tx.ts";
+
+const [callId, name, site = "https://precall-solana.vercel.app"] = process.argv.slice(2);
+if (!callId || !name) throw new Error("usage: fresh-wallet-run.ts <call> <name> [site]");
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const conn = new Connection(process.env.RPC_URLS!.split(",")[0]!, "confirmed");
+const ex = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
+const keyFile = path.join(ROOT, "keys", `${name}.json`);
+if (fs.existsSync(keyFile)) throw new Error(`${keyFile} exists: a fresh run needs a new wallet`);
+const kp = Keypair.generate();
+fs.writeFileSync(keyFile, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600 });
+const w = kp.publicKey;
+console.log(`wallet ${w.toBase58()} (saved to keys/${name}.json)`);
+const ua = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.join(ROOT, "keys/upgrade-authority.json"), "utf8"))));
+const t0 = Date.now();
+const step = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`);
+
+const solSig = await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: w, lamports: 0.03e9 })), [ua], { commitment: "confirmed" });
+step(`0.03 SOL from upgrade-authority ${ex(solSig)}`);
+const f = await fetch(process.env.PM_AMM_FAUCET_URL!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.toBase58() }) });
+const fj = (await f.json()) as { amount?: number; signature?: string; error?: string };
+if (!f.ok) throw new Error(`pm-AMM faucet: ${fj.error ?? f.status}`);
+step(`${fj.amount} test USDC from the public pm-AMM faucet ${ex(fj.signature!)}`);
+
+const send = async (ixs: Parameters<Transaction["add"]>) => sendAndConfirmTransaction(conn, new Transaction().add(...ixs), [kp], { commitment: "confirmed" });
+const calls = (await (await fetch(`${site}/api/calls?all=1`)).json()) as { calls: { call: string; deskId: string; group: string }[] };
+const c = calls.calls.find((x) => x.call === callId);
+if (!c) throw new Error(`call ${callId} not listed by ${site}/api/calls?all=1`);
+const desk = deskPda(ALL_DESKS.find((d) => d.id === c.deskId)!.authority);
+step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk)))}`);
+
+const issuedAt = new Date().toISOString();
+// ed25519 with node:crypto: PKCS#8 wrapper around the 32-byte seed (first half of the Solana secret key)
+const pkcs8 = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(kp.secretKey.subarray(0, 32))]);
+const sig = crypto.sign(null, Buffer.from(pickMessage(callId, w.toBase58(), issuedAt)), crypto.createPrivateKey({ key: pkcs8, format: "der", type: "pkcs8" }));
+const pr = await fetch(`${site}/api/pick`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: callId, wallet: w.toBase58(), issuedAt, signature: utils.bytes.bs58.encode(sig) }) });
+const pick = (await pr.json()) as { outcome?: number; outcomeName?: string; error?: string };
+if (!pr.ok || pick.outcome === undefined) throw new Error(`pick: HTTP ${pr.status} ${pick.error}`);
+step(`pick from ${site}/api/pick: ${pick.outcomeName} (outcome ${pick.outcome})`);
+
+const pm = PmAmmClient.readOnly(conn, PM_AMM_PROGRAM_ID, USDC_MINT);
+const g = (await pm.accounts.groupMarket.fetch(new PublicKey(c.group))) as unknown as { legs: PublicKey[] };
+const leg = g.legs[pick.outcome]!;
+const yesAta = getAssociatedTokenAddressSync(pm.yesMint(leg), w);
+const ixs = await tailIxs(conn, w, leg, 5_000_000);
+const { blockhash } = await conn.getLatestBlockhash("confirmed");
+const vtx = new VersionedTransaction(new TransactionMessage({ payerKey: w, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message());
+const sim = await conn.simulateTransaction(vtx, { sigVerify: false, replaceRecentBlockhash: true, accounts: { encoding: "base64", addresses: [yesAta.toBase58()] } });
+if (sim.value.err) throw new Error(`simulation: ${JSON.stringify(sim.value.err)}`);
+const quoted = Number(Buffer.from(sim.value.accounts![0]!.data[0], "base64").readBigUInt64LE(64)) / 1e6;
+step(`quote (simulated, as the order ticket does): 5 USDC -> ${quoted.toFixed(4)} shares`);
+step(`back 5 USDC ${ex(await send(ixs))}`);
+const got = Number((await conn.getTokenAccountBalance(yesAta)).value.amount) / 1e6;
+step(`holding ${got.toFixed(4)} shares; quote vs actual ${(got - quoted).toFixed(6)}`);
+console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s (chain + API time; a person adds wallet prompts)`);
+process.exit(0);
