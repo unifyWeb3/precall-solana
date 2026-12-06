@@ -31,3 +31,25 @@ export const recordPda = (call: PublicKey) => pda([enc("record"), call.toBytes()
 
 /** The message a wallet signs to read a pick. Fresh: the server accepts it for 5 minutes. */
 export const pickMessage = (call: string, wallet: string, issuedAt: string) => `Precall: show me the pick I unlocked\ncall: ${call}\nwallet: ${wallet}\nissued: ${issuedAt}\nThis signature costs nothing and moves no funds.`;
+
+/** Project ("house") wallets: excluded from traction counts of external users. Public addresses only. */
+export const HOUSE_WALLETS = new Set([
+  "D5bXZ2aYqDHL4VTntMcpJx9d9FdpSGM3h1mZfESqE6a5", // admin
+  "EkqVGvggC8cfuB51FJ3RAFrX4EM4uT1gJ3kWN59hRMvg", // demo-user-2
+  "6NYE6iR9RZbzioL4AhRUjJdVbHA3ddz8jpbJ7CawzvKp", // demo-user (unlocks every call for the refund path)
+  "7umK2s3hmD2LxFveKzE6acUtgGgfhyij9brRLg3muWzX", // deploy-buffer
+  "76jZP4WfZPF6Y1Wt1o1Azr84b2q3Gf1qmEZATkTnofgE", // desk-sharp
+  "5jten1eo4C5dULzyn8p4jNaaaZNPx9YsSScUhULRQYmq", // desk-volume
+  "8fDz5cpfEwVdeiJ7TPfhD6gKHhkRSvDbxJR8UWbB8hkH", // desk-test-a
+  "A48BmJSpyacVKbW2KoRKHidSyhRvBm89v54HqGSRGxUC", // desk-test-b
+  "HJr8avLtgVaf9unEDUgGbqTfGbmZGtZrhPjfRQSQwa4N", // relayer
+  "4QkKeqYQi2Ct728CSb67XdJMTYE1WFYDPYwvFNgiWvZW", // resolver
+  "9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN", // treasury
+  "AM3HyswRdhBUi2tZzBdEkqK3NL41HNSDFG9Sa3BMFJmC", // upgrade-authority
+  "F5iefEZfmC3ppBTPFDokzBDSSnqr2ukR3YWCwdCXV17b", // web-faucet
+  "BZVfVfXnwF9US4Jq7Vz7mv3v63RdZfwA5udEWu9YKR3g", // web-smoke-a (faucet test)
+  "6wH3fVGQFGp71SeD2thPX7ZJwpfi6YT23nCNrWGPYZUu", // web-smoke-b
+  "9M5Ns46uqXxRRoqa6RTSXs4jJt9UKsw2aanRjax9fdiK", // web-smoke-c
+  "AxAzJqD3rc261a51pWEy1muxwGCgMWvdjrGSdjEVcNP2", // web-smoke-d
+]);
+export const WEB_FAUCET = new PublicKey("F5iefEZfmC3ppBTPFDokzBDSSnqr2ukR3YWCwdCXV17b");
