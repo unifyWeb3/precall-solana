@@ -5,7 +5,9 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 - **Live app (Solana devnet, test USDC):** https://precall-solana.vercel.app
 - **Precall program:** `AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS` ([Solscan](https://solscan.io/account/AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS?cluster=devnet))
 - **Markets:** PREDICT pm-AMM `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, one 3-outcome group (home / draw / away) per match
-- **Source:** https://github.com/unifyWeb3/precall-solana
+- **Source:** https://github.com/unifyWeb3/precall-solana (MIT licence)
+- **Public API (preview only, never the pick):** `GET /api/v1/calls`, `GET /api/v1/calls/:id`
+- **System status:** https://precall-solana.vercel.app/status (worker heartbeat read from chain, next deadlines)
 
 > Work in progress for the Solana Foundation "Perps and Prediction Markets" hackathon (Dec 1–8, 2026). Built during the hackathon. This is Precall (precall.fun); it is not related to precallipo.com.
 >
@@ -116,11 +118,33 @@ All four must pass before a call is published (`apps/worker/src/council/gates.co
 
 ## Known limitations
 
-- **Devnet only.** Every amount is pm-AMM's devnet mock USDC; nothing here has been deployed to mainnet and the program has not been audited.
+- **Devnet only, mock USDC.** Every amount is pm-AMM's devnet mock USDC; nothing here has been deployed to mainnet.
+- **No audit.** The program has not been audited by anyone outside this project.
 - **Trusted resolver, 2 of 3 sources.** Results are entered by one resolver key after at least two of ESPN, LiveScore and football-data.org agree. That is a trusted party with an audit trail (source URLs, response hashes, an on-chain memo), not a decentralised oracle. If two sources were wrong in the same way, the resolution would be wrong.
 - **Closing trading depends on a laptop worker.** pm-AMM has no pause, so trading stops only when our worker withdraws the house liquidity 15 minutes after kickoff. If the worker is offline, the market keeps trading during the match. This happened on Lazio v Atalanta (Dec 6): the laptop was asleep, the withdraw due at 14:15 UTC ran at 18:24 UTC, and one wallet bought all three outcomes for 2 test USDC each around minute 26 (net about +1.7 test USDC from our liquidity after the 2-2 draw). On devnet this costs nothing real: the liquidity is free test USDC from the pm-AMM faucet. On mainnet it would be real money, so the withdraw must run from redundant, always-on infrastructure, or markets must be created to stop trading on chain at kickoff + 15 min without a worker.
 - **Self-unlocks.** A desk can unlock its own call from other wallets; the 50% insurance penalty bounds what that recovers, but it is not prevented.
 - **Small sample.** One real call has settled so far (Lazio v Atalanta, a Loss). The desks' record is too short to mean anything yet.
+
+## How to run
+
+Requirements: Node 22+, pnpm, and for the program Anchor 1.2.2 / Solana 4.1.2 / Rust 1.89.0.
+
+```bash
+pnpm install
+cp .env.example .env       # fill RPC_URLS (any devnet RPC), the rest are the devnet values above
+pnpm keys                  # creates the project's keypairs in ./keys (gitignored)
+pnpm fund && pnpm run init # devnet SOL + config/desks (only for a fresh deployment of your own)
+
+# web app (reads chain only; picks are served after a wallet signature)
+pnpm --filter @precall/web dev
+
+# worker: withdraw at kickoff + 15 min, reveal, resolve (2 of 3 sources), settle, claim; one tick a minute
+pnpm worker:loop
+pnpm heartbeat:check       # is the worker alive?
+```
+
+The web app works without the worker for browsing, unlocking and backing a pick. Closing trading, revealing,
+results and payouts need the worker.
 
 ## Build
 

@@ -3,8 +3,11 @@
 .env.*
 !.env.example
 keys/
+private/
 *.keypair.json
 id.json
+HEARTBEAT.json
+research/evidence/
 
 # research notes live outside the repo
 research
