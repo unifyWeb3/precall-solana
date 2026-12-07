@@ -96,15 +96,16 @@ const pulled = new Date().toISOString();
 const all = classify(activity, lists);
 const real = classify(activity, lists, "real");
 const practice = classify(activity, lists, "practice");
+const links = await linkage(conn, all.unknown.active.map((w) => w.wallet), lists, { faucet: WEB_FAUCET.toBase58(), usdcMint: USDC_MINT.toBase58() });
+const notLinked = all.unknown.active.filter((w) => !links.get(w.wallet));
 if (process.argv.includes("--json")) {
-  console.log(JSON.stringify({ pulled, markets, rows, real, practice, all }, null, 2));
+  const linked = all.unknown.active.filter((w) => links.get(w.wallet)).map((w) => ({ wallet: w.wallet, why: links.get(w.wallet) }));
+  console.log(JSON.stringify({ pulled, markets, rows, real, practice, all, notLinked: notLinked.map((w) => w.wallet), linked }, null, 2));
   process.exit(0);
 }
 console.log(`Traction report, pulled ${pulled} from ${redact(conn.rpcEndpoint).replace(/\?.*/, "")} (devnet)`);
 console.log(`Markets scanned: ${markets.length} (${markets.filter((m) => m.kind === "real").length} real, ${markets.filter((m) => m.kind === "practice").length} practice/rehearsal)\n`);
 console.log(`HEADLINE confirmed outside wallets that unlocked or traded (any market): ${all.outside.active.length} = ${real.outside.active.length} on real matches, ${practice.outside.active.length} on practice rounds (a wallet can be in both)`);
-const links = await linkage(conn, all.unknown.active.map((w) => w.wallet), lists, { faucet: WEB_FAUCET.toBase58(), usdcMint: USDC_MINT.toBase58() });
-const notLinked = all.unknown.active.filter((w) => !links.get(w.wallet));
 console.log(`OUTSIDE, NOT LINKED TO US (not counted): ${notLinked.length} ${notLinked.map((w) => w.wallet).join(", ")}`);
 for (const w of all.unknown.active.filter((x) => links.get(x.wallet))) console.log(`  linked, excluded: ${w.wallet} (${links.get(w.wallet)})`);
 console.log(`OURS (never counted): ${all.own.active.length}`);

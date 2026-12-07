@@ -15,7 +15,9 @@
     "worker:tick": "pnpm --filter @precall/worker tick",
     "worker:loop": "pnpm --filter @precall/worker loop",
     "heartbeat:check": "tsx scripts/check-heartbeat.ts",
-    "traction:report": "tsx --env-file=.env scripts/traction-report.ts"
+    "traction:report": "tsx --env-file=.env scripts/traction-report.ts",
+    "claims:verify": "tsx --env-file=.env scripts/verify-claims.ts",
+    "claims:write": "tsx --env-file=.env scripts/verify-claims.ts --write"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

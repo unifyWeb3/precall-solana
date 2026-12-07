@@ -10,6 +10,7 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 - **Source:** https://github.com/unifyWeb3/precall-solana (MIT licence)
 - **Public API (preview only, never the pick):** `GET /api/v1/calls`, `GET /api/v1/calls/:id`
 - **System status:** https://precall-solana.vercel.app/status (worker heartbeat read from chain, next deadlines)
+- **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Security and trust](SECURITY.md) · [Addresses](docs/ADDRESSES.md) · [Claims, re-derived from chain by `scripts/verify-claims.ts`](docs/CLAIMS.md)
 
 > Work in progress for the Solana Foundation "Perps and Prediction Markets" hackathon (Dec 1–8, 2026). Built during the hackathon: this repository's first commit is 2026-12-03.
 >
@@ -94,7 +95,7 @@ Before any model call, a code-only funnel checks every fixture in the window: ti
 
 ## Council model
 
-Council rebuilt for Solana during Dec 1–8. Five roles (tactical, stats, squad, context, skeptic), one model for all five, no fallback model. Provider: NVIDIA's hosted API (OpenAI-compatible, `https://integrate.api.nvidia.com/v1`), behind one interface (`apps/worker/src/council/llm.ts`). Every reply is validated with Zod; a malformed reply is retried once and a second failure counts as no vote. Roles run one after another, and each role's output is cached so a rerun never pays twice. Model ID: **`nvidia/nemotron-3-ultra-550b-a55b`** (JSON-schema structured output), recorded in every stored council run.
+Council built during Dec 1–8. Five roles (tactical, stats, squad, context, skeptic), one model for all five, no fallback model. Provider: NVIDIA's hosted API (OpenAI-compatible, `https://integrate.api.nvidia.com/v1`), behind one interface (`apps/worker/src/council/llm.ts`). Every reply is validated with Zod; a malformed reply is retried once and a second failure counts as no vote. Roles run one after another, and each role's output is cached so a rerun never pays twice. Model ID: **`nvidia/nemotron-3-ultra-550b-a55b`** (JSON-schema structured output), recorded in every stored council run.
 
 Chosen on 2026-12-04 by running the full five-role council with each candidate on the same 3 fixtures (Chelsea v Liverpool, Leverkusen v Gladbach, Athletic v Real Madrid), ranked by: valid vote JSON on the first try, then reasoning quality, then latency.
 
