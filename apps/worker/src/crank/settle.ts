@@ -20,7 +20,8 @@ import { PM_AMM_PROGRAM_ID } from "../../../../packages/sdk/src/pmAmm.ts";
 import { pmClient, readLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
 import { loadKey } from "../../../../scripts/keys.ts";
 import { RUN_DIR } from "../runtime/lease.ts";
-import { allReadings, decide, RESULT_EARLIEST_SECS, resultMemo, type Reading, type Source, type SourceError } from "../results/sources.ts";
+import { allReadings, decide, RESULT_EARLIEST_SECS, resultMemo, type Decision, type Reading, type Source, type SourceError } from "../results/sources.ts";
+import { PRACTICE_RESOLVE_DELAY_SECS, firstBlockAtOrAfter, resultLeg, resultMemoText } from "../practice/rounds.ts";
 import type { RegGroup } from "../results/registry.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
@@ -128,6 +129,8 @@ export interface ResolutionRecord {
   resolvedAt: string;
   /** Resolver-signed memo tx carrying agreed sources and every response hash, readable by the web app. */
   memo?: string;
+  /** Practice rounds: the block the result came from, and the memo text for it. */
+  practice?: { slot: number; time: number; hash: string; memo: string };
   memoSignature?: string;
 }
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
@@ -139,12 +142,12 @@ async function postResultMemo(ctx: CrankCtx, group: string): Promise<string | nu
   const rec = JSON.parse(fs.readFileSync(f, "utf8")) as ResolutionRecord;
   if (rec.memoSignature || !rec.agreed) return null; // done, or a record from before the 3-source rule
   const resolver = loadKey("resolver");
-  const memo = resultMemo(group, rec.winningLeg, rec.agreed, rec.readings);
+  const memo = rec.practice?.memo ?? resultMemo(group, rec.winningLeg, rec.agreed, rec.readings);
   ctx.beforeSend();
   const tx = new Transaction().add(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: resolver.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(memo) }));
   const sig = await sendAndConfirmTransaction(ctx.connection, tx, [resolver], { commitment: "confirmed" });
   fs.writeFileSync(f, JSON.stringify({ ...rec, memo, memoSignature: sig }, null, 2) + "\n");
-  ctx.tx(`resolver result memo ${rec.kind === "rehearsal" ? "REHEARSAL " : ""}${rec.label}: agreed ${rec.agreed.join(" + ")}`, sig);
+  ctx.tx(`resolver result memo ${rec.kind === "rehearsal" ? "REHEARSAL " : ""}${rec.label}: ${rec.practice ? `practice rule, block ${rec.practice.slot}` : `agreed ${rec.agreed.join(" + ")}`}`, sig);
   return "result memo posted";
 }
 
@@ -193,11 +196,23 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
     // the resolve tx itself waits for the market end, the earliest pm-AMM accepts it.
     if (s.nextTryAt && ctx.now < s.nextTryAt) return null; // results: every 5 min
     s.nextTryAt = ctx.now + RESULT_RETRY_SECS;
-    const { readings, errors } = await allReadings(g.fixture);
-    for (const e of errors) if (e.error !== "league not covered") feedErrors.set(e.source, e.error);
-    const fin = (r: Reading) => r.state !== "scheduled" && r.state !== "live" && r.state !== "unknown";
-    if (readings.some(fin) && !s.firstFinalSeenAt) s.firstFinalSeenAt = ctx.now;
-    const d = decide({ readings, firstFinalSeenAt: s.firstFinalSeenAt ?? null, now: ctx.now, kickoffTs });
+    let readings: Reading[] = [];
+    let errors: Awaited<ReturnType<typeof allReadings>>["errors"] = [];
+    let d: Decision;
+    let practiceResult: { slot: number; time: number; hash: string } | undefined;
+    if (g.kind === "practice") {
+      // Practice round: no result sources. Result = first devnet block at/after the market end, mod 3.
+      if (ctx.now < endTs + PRACTICE_RESOLVE_DELAY_SECS) return `${g.label}: practice result at ${new Date((endTs + PRACTICE_RESOLVE_DELAY_SECS) * 1000).toISOString().slice(11, 16)}Z`;
+      practiceResult = await firstBlockAtOrAfter(ctx.connection, endTs);
+      const leg = resultLeg(practiceResult.hash);
+      d = { kind: "resolve", leg, reason: `practice rule: block ${practiceResult.slot} (${new Date(practiceResult.time * 1000).toISOString()}) hash ${practiceResult.hash} mod 3 = ${leg}`, agreed: [] };
+    } else {
+      ({ readings, errors } = await allReadings(g.fixture));
+      for (const e of errors) if (e.error !== "league not covered") feedErrors.set(e.source, e.error);
+      const fin = (r: Reading) => r.state !== "scheduled" && r.state !== "live" && r.state !== "unknown";
+      if (readings.some(fin) && !s.firstFinalSeenAt) s.firstFinalSeenAt = ctx.now;
+      d = decide({ readings, firstFinalSeenAt: s.firstFinalSeenAt ?? null, now: ctx.now, kickoffTs });
+    }
     s.lastDecision = `${d.kind}: ${d.reason}${errors.length ? ` [${errors.map((e) => `${e.source}: ${e.error}`).join("; ")}]` : ""}`;
     if (d.kind === "wait") {
       return `${g.label}: ${s.lastDecision}`;
@@ -247,6 +262,7 @@ export async function resolveGroups(ctx: CrankCtx, groups: RegGroup[]): Promise<
       readings: readings.map(({ source, url, sha256, fetchedAt, state: st, home, away, names, detail }) => ({ source, url, sha256, fetchedAt, state: st, home, away, names, detail })),
       signatures: sigs,
       resolvedAt: new Date().toISOString(),
+      ...(practiceResult && winningLeg !== null ? { practice: { ...practiceResult, memo: resultMemoText(g.group, practiceResult.slot, practiceResult.hash, winningLeg) } } : {}),
     };
     fs.mkdirSync(RESOLUTIONS_DIR, { recursive: true });
     fs.writeFileSync(path.join(RESOLUTIONS_DIR, `${g.group}.json`), JSON.stringify(rec, null, 2) + "\n");
@@ -289,7 +305,7 @@ export async function settleCalls(ctx: CrankCtx, groups: RegGroup[]): Promise<st
           return done.length ? done.join(", ") : null;
         }
         const desk = a.desk as PublicKey;
-        const tag = `${g.kind === "rehearsal" ? "REHEARSAL " : ""}${c.deskName} ${g.label}`;
+        const tag = `${g.kind === "rehearsal" ? "REHEARSAL " : g.kind === "practice" ? "PRACTICE " : ""}${c.deskName} ${g.label}`;
         if (Number(a.resolutionSeenTs) === 0) {
           gm ??= await pm.accounts.groupMarket.fetch(group);
           if (!gm.resolved) return null;

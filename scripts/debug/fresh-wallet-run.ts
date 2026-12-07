@@ -28,6 +28,9 @@ console.log(`wallet ${w.toBase58()} (saved to keys/${name}.json)`);
 const ua = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.join(ROOT, "keys/upgrade-authority.json"), "utf8"))));
 const t0 = Date.now();
 const step = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`);
+// SOL the tester spends per step (fees + rent), in lamports; printed at the end as "sol-used".
+const solLog: [string, number][] = [];
+const solMark = async (what: string) => solLog.push([what, await conn.getBalance(kp.publicKey, "confirmed")]);
 
 const solSig = await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: w, lamports: 0.03e9 })), [ua], { commitment: "confirmed" });
 step(`0.03 SOL from upgrade-authority ${ex(solSig)}`);
@@ -35,6 +38,7 @@ const f = await fetch(process.env.PM_AMM_FAUCET_URL!, { method: "POST", headers:
 const fj = (await f.json()) as { amount?: number; signature?: string; error?: string };
 if (!f.ok) throw new Error(`pm-AMM faucet: ${fj.error ?? f.status}`);
 step(`${fj.amount} test USDC from the public pm-AMM faucet ${ex(fj.signature!)}`);
+await solMark("funded");
 
 const send = async (ixs: Parameters<Transaction["add"]>) => sendAndConfirmTransaction(conn, new Transaction().add(...ixs), [kp], { commitment: "confirmed" });
 const calls = (await (await fetch(`${site}/api/calls?all=1`)).json()) as { calls: { call: string; deskId: string; group: string }[] };
@@ -42,6 +46,7 @@ const c = calls.calls.find((x) => x.call === callId);
 if (!c) throw new Error(`call ${callId} not listed by ${site}/api/calls?all=1`);
 const desk = deskPda(ALL_DESKS.find((d) => d.id === c.deskId)!.authority);
 step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk)))}`);
+await solMark("unlock");
 
 const issuedAt = new Date().toISOString();
 // ed25519 with node:crypto: PKCS#8 wrapper around the 32-byte seed (first half of the Solana secret key)
@@ -64,7 +69,10 @@ if (sim.value.err) throw new Error(`simulation: ${JSON.stringify(sim.value.err)}
 const quoted = Number(Buffer.from(sim.value.accounts![0]!.data[0], "base64").readBigUInt64LE(64)) / 1e6;
 step(`quote (simulated, as the order ticket does): 5 USDC -> ${quoted.toFixed(4)} shares`);
 step(`back 5 USDC ${ex(await send(ixs))}`);
+await solMark("back");
 const got = Number((await conn.getTokenAccountBalance(yesAta)).value.amount) / 1e6;
 step(`holding ${got.toFixed(4)} shares; quote vs actual ${(got - quoted).toFixed(6)}`);
+for (let i = 1; i < solLog.length; i++) console.log(`sol-used ${solLog[i]![0]}: ${solLog[i - 1]![1] - solLog[i]![1]} lamports`);
+console.log(`sol-used total: ${solLog[0]![1] - solLog[solLog.length - 1]![1]} lamports`);
 console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s (chain + API time; a person adds wallet prompts)`);
 process.exit(0);

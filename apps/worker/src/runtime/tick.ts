@@ -14,6 +14,7 @@ import { sweep } from "../jobs/sweep.ts";
 import { demoUnlocks, resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
 import { overdueWithdrawals, withdrawGroup } from "../crank/withdraw.ts";
 import { publicHeartbeat } from "./publicHeartbeat.ts";
+import { practiceJob, practiceRoundGroupSet } from "../practice/job.ts";
 import { backfillViews, topUpDesks, topUpWebFaucet } from "../crank/view.ts";
 import { loadRegistry } from "../results/registry.ts";
 import type { KeyName } from "../../../../scripts/keys.ts";
@@ -111,7 +112,8 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
       lockOf.set(g, Math.min(lockOf.get(g) ?? Infinity, Number(c.account.lockTs)));
     }
     const kickOf = (g: string) => (registry.get(g) ? Math.floor(Date.parse(registry.get(g)!.fixture.kickoff) / 1000) : undefined);
-    const due = await overdueWithdrawals({ connection, mint, treasury: loadKey("treasury").publicKey, lockOf: (g) => lockOf.get(g), kickoffOf: kickOf });
+    const practiceRounds = practiceRoundGroupSet(); // closed by the practice job, after real work
+    const due = (await overdueWithdrawals({ connection, mint, treasury: loadKey("treasury").publicKey, lockOf: (g) => lockOf.get(g), kickoffOf: kickOf })).filter((d) => !practiceRounds.has(d.group.toBase58()));
     const out: string[] = [];
     for (const d of due) {
       const lateMin = Math.round((Date.now() / 1000 - d.dueTs) / 60);
@@ -232,6 +234,9 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     writeCallsTable(STATUS, rows, now);
     return `${rows.filter((r) => r.kind === "real").length} real, ${rows.filter((r) => r.kind === "rehearsal").length} rehearsal`;
   });
+
+  // 11b) Practice rounds (user rule, 2026-12-07): after every real-call job; never blocks them.
+  await job("practice-rounds", async () => practiceJob(ctx("practice round (random result, not a real match)")));
 
   // 12) Heartbeat with the next 3 deadlines.
   await job("heartbeat", async () => {

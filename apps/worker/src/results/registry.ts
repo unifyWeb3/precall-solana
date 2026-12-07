@@ -20,10 +20,12 @@ export interface RegCall {
 export interface RegGroup {
   group: string;
   fixture: FixtureRef;
-  kind: "real" | "rehearsal";
+  kind: "real" | "rehearsal" | "practice";
   label: string;
   calls: RegCall[];
   source: string;
+  /** Practice rounds only (src/practice/rounds.ts): result from the block-hash rule, never from result sources. */
+  practice?: { endTs: number };
 }
 
 interface RunFile {

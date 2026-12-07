@@ -1,0 +1,83 @@
+// Practice-round job: runs LAST in the tick, after every real-call job. Each part is caught on its
+// own, so a failing round never blocks real work (and the real jobs never see practice markets:
+// the generic withdraw skips them, the registry never lists them).
+import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
+import { readLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
+import { loadKey } from "../../../../scripts/keys.ts";
+import { REVEAL_TIMING } from "../crank/reveal.ts";
+import { withdrawThenReveal } from "../crank/reveal.ts";
+import { resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
+import { withdrawGroup } from "../crank/withdraw.ts";
+import { Lease } from "../runtime/lease.ts";
+import { listRounds, openRound, roundDue, roundGroups, PRACTICE_DESK_KEY } from "./rounds.ts";
+
+export async function practiceJob(ctx: CrankCtx): Promise<string> {
+  const out: string[] = [];
+  const rounds = listRounds();
+  const groups = roundGroups(rounds);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const reader: any = new Program(idl as never, new AnchorProvider(ctx.connection, new Wallet(Keypair.generate()), { commitment: "confirmed" }));
+  const treasury = loadKey("treasury");
+
+  // 1) Close trading (with the closing-price memo) and reveal, from lock + 15 min.
+  for (const r of rounds) {
+    try {
+      const a = await reader.account.call.fetchNullable(new PublicKey(r.call));
+      if (!a || a.revealed || ctx.now < r.lockTs + REVEAL_TIMING.withdrawAfterLockSecs) continue;
+      const legs = r.legs.map((l) => new PublicKey(l));
+      if ((await readLiquidity(ctx.connection, ctx.mint, treasury.publicKey, legs)).some((l) => l.treasuryShares > 0n)) {
+        const w = await withdrawGroup({ connection: ctx.connection, mint: ctx.mint, treasury, group: new PublicKey(r.group), legs, beforeSend: ctx.beforeSend });
+        if (w.closing?.signature) ctx.tx(`PRACTICE ROUND ${r.round} closing-price memo`, w.closing.signature);
+        for (const s of w.signatures) ctx.tx(`PRACTICE ROUND ${r.round} withdraw treasury liquidity (trading closed)`, s);
+      }
+      const rv = await withdrawThenReveal({ connection: ctx.connection, mint: ctx.mint, treasury, desk: loadKey(PRACTICE_DESK_KEY), call: new PublicKey(r.call), beforeSend: ctx.beforeSend, log: (w, s) => ctx.tx(`PRACTICE ROUND ${r.round} ${w}`, s) });
+      out.push(`#${r.round} ${rv.status}`);
+    } catch (e) {
+      out.push(`#${r.round} close/reveal failed (${(e as Error).message.slice(0, 100)}); next tick retries`);
+    }
+  }
+  // 2) Resolve (block-hash rule) and settle through the normal crank.
+  const active = groups; // resolveGroups / settleCalls skip what is done
+  try {
+    const r = await resolveGroups(ctx, active);
+    out.push(...r.filter((x) => !/practice result at/.test(x)));
+  } catch (e) {
+    out.push(`resolve failed (${(e as Error).message.slice(0, 100)})`);
+  }
+  try {
+    out.push(...(await settleCalls(ctx, active)));
+  } catch (e) {
+    out.push(`settle failed (${(e as Error).message.slice(0, 100)})`);
+  }
+  // 3) Open a new round when due (every 4 h, at most 2 open, until Dec 16).
+  try {
+    let open = 0;
+    for (const r of rounds) {
+      const a = await reader.account.call.fetchNullable(new PublicKey(r.call));
+      if (a && Object.keys(a.result)[0] === "none") open++;
+    }
+    const last = rounds.length ? Math.max(...rounds.map((r) => r.openedAt)) : null;
+    if (roundDue({ now: ctx.now, lastOpenedAt: last, openCount: open })) {
+      const lease = new Lease("markets");
+      const busy = await lease.acquire();
+      if (busy) out.push(`round due but markets lease held by ${busy.holder}`);
+      else {
+        try {
+          const n = (rounds.length ? Math.max(...rounds.map((r) => r.round)) : 0) + 1;
+          const r = await openRound({ connection: ctx.connection, mint: ctx.mint, round: n, beforeSend: ctx.beforeSend, tx: ctx.tx });
+          out.push(`opened round #${r.round}: lock ${new Date(r.lockTs * 1000).toISOString().slice(11, 16)}Z, end ${new Date(r.endTs * 1000).toISOString().slice(11, 16)}Z`);
+        } finally {
+          await lease.release();
+        }
+      }
+    } else out.push(`${open} open`);
+  } catch (e) {
+    out.push(`open round failed (${(e as Error).message.slice(0, 160)}); retries next tick`);
+  }
+  return out.join("; ");
+}
+
+/** Groups of practice rounds: the generic withdraw skips them (the practice job closes them after real work). */
+export const practiceRoundGroupSet = () => new Set(listRounds().map((r) => r.group));
