@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCall, getClosingPrices, getMarket, getResultMemo } from "@/lib/server/chain";
+import { getCall, getClosingPrices, getMarket, getPracticeRound, getResultMemo } from "@/lib/server/chain";
+import { PracticeRule } from "@/components/PracticeRule";
 import { CallActions } from "@/components/CallActions";
 import { WalletReady } from "@/components/Providers";
 import { Chip } from "@/components/Chip";
@@ -38,6 +39,8 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
   const s = statusText(c, now);
   const g = gatesPassed(c.gatesBitmap);
   const practice = isPractice(c.label);
+  const isRound = c.label.startsWith("Practice round");
+  const round = isRound ? await getPracticeRound(c.call, c.group).catch(() => null) : null;
   const teams = teamsOf(c.label);
   const board: BoardState = !m ? { kind: "unknown" } : m.resolved ? { kind: "final", winningLeg: m.winningLeg ?? 255 } : m.prices ? { kind: "live", prices: m.prices } : { kind: "closed", last: closing?.prices ?? null, lastAt: closing?.ts ?? null };
   const wrong = payoutIfWrong(c.bond, c.unlockPrice, Math.max(c.unlockCount, 1));
@@ -72,6 +75,8 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
         {!settled && now >= c.lockTs && <p className="text-sm text-muted">{s.detail}</p>}
         {settled && <p className="text-sm">{s.detail}</p>}
       </header>
+
+      {isRound && m && <PracticeRule endTs={m.endTs} info={round} />}
 
       {CALL_NOTES[c.call] && (
         <p role="note" className="flex gap-2 rounded-[var(--radius-card)] border border-stake/60 bg-stake-soft p-3 text-sm">

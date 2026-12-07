@@ -5,7 +5,7 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import idl from "@precall/sdk/idl/precall.json" with { type: "json" };
 import { readLegPrices } from "@precall/sdk/src/pmAmmOps.ts";
-import { ALL_DESKS, DESKS, PM_AMM_PROGRAM_ID, HEARTBEAT_KEY, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
+import { ALL_DESKS, DESKS, PM_AMM_PROGRAM_ID, HEARTBEAT_KEY, PRACTICE_DESK, RESOLVER, TREASURY, USDC_MINT, deskPda, recordPda } from "../config";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -244,4 +244,28 @@ export async function getHeartbeat(): Promise<{ tick: number; at: number; signat
     if (m) return { tick: Number(m[1]), at: s.blockTime ?? Math.floor(Date.parse(m[2]!) / 1000), signature: s.signature };
   }
   return null;
+}
+
+/** Practice round rule data, read from public memos: the pick block (practice desk's open memo) and, once
+ *  resolved, the result block (resolver's memo). Anyone can recompute both from the block hashes. */
+export async function getPracticeRound(call: string, group: string): Promise<{ round: number; pickSlot: number; pickBlock: string; openSig: string; result: { slot: number; block: string; leg: number; sig: string } | null } | null> {
+  const [desk, res] = await Promise.all([connection().getSignaturesForAddress(PRACTICE_DESK.authority, { limit: 300 }, "confirmed"), connection().getSignaturesForAddress(RESOLVER, { limit: 300 }, "confirmed")]);
+  let open: { round: number; pickSlot: number; pickBlock: string; openSig: string } | null = null;
+  for (const s of desk) {
+    const m = !s.err && s.memo ? new RegExp(`precall-practice v1 round=(\\d+) call=${call} pick_slot=(\\d+) pick_block=(\\w+)`).exec(s.memo) : null;
+    if (m) {
+      open = { round: Number(m[1]), pickSlot: Number(m[2]), pickBlock: m[3]!, openSig: s.signature };
+      break;
+    }
+  }
+  if (!open) return null;
+  let result = null;
+  for (const s of res) {
+    const m = !s.err && s.memo ? new RegExp(`precall-practice-result v1 group=${group} slot=(\\d+) block=(\\w+) leg=(\\d)`).exec(s.memo) : null;
+    if (m) {
+      result = { slot: Number(m[1]), block: m[2]!, leg: Number(m[3]), sig: s.signature };
+      break;
+    }
+  }
+  return { ...open, result };
 }

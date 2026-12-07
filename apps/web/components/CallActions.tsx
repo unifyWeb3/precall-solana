@@ -29,7 +29,9 @@ interface Pick {
   skeptic: { counterpoints: { text: string; severity: string }[] } | null;
   gates: { pass: boolean; confidence: number | null; edgePts: number | null } | null;
 }
-const MIN_SOL = 0.002;
+/** SOL the next step needs (measured on a fresh wallet, 2026-12-07: unlock 0.000626, back 0.001514
+ *  incl. token-account rent, claim a fee) plus the 0.00089 a wallet must keep to stay rent-exempt. */
+const SOL_NEED = { unlock: 0.0031, back: 0.0025, after: 0.0009 };
 const ROLE: Record<string, string> = { context: "Context", quant: "Odds", form: "Form", skeptic: "Skeptic", squad: "Squads" };
 
 const btnPrimary = "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-ink px-4 text-sm font-medium text-white disabled:opacity-50";
@@ -110,7 +112,8 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
   const knownPick = pick?.outcome ?? c.revealedOutcome;
   const tradingOpen = !marketResolved && prices !== null && now < c.lockTs + WITHDRAW_AFTER_LOCK_SECS && now < marketEnd;
   const balancesKnown = usdc !== null && sol !== null;
-  const needsFunds = publicKey !== null && balancesKnown && (usdc! < c.unlockPrice / U || sol! < MIN_SOL);
+  const solNeed = !unlocked ? SOL_NEED.unlock : held?.some((x) => x > 0) ? SOL_NEED.after : SOL_NEED.back;
+  const needsFunds = publicKey !== null && balancesKnown && ((!unlocked && usdc! < c.unlockPrice / U) || sol! < solNeed);
   const ifWrong = payoutIfWrong(c.bond, c.unlockPrice, c.unlockCount + (unlocked ? 0 : 1));
 
   const showPick = async () => {

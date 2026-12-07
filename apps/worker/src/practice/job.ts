@@ -2,7 +2,7 @@
 // own, so a failing round never blocks real work (and the real jobs never see practice markets:
 // the generic withdraw skips them, the registry never lists them).
 import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
 import { readLiquidity } from "../../../../packages/sdk/src/pmAmmOps.ts";
 import { loadKey } from "../../../../scripts/keys.ts";
@@ -12,6 +12,29 @@ import { resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
 import { withdrawGroup } from "../crank/withdraw.ts";
 import { Lease } from "../runtime/lease.ts";
 import { listRounds, openRound, roundDue, roundGroups, PRACTICE_DESK_KEY } from "./rounds.ts";
+
+/** The resolver also signs REAL results: a round opens only if the resolver keeps this much after it. */
+export const RESOLVER_RESERVE_LAMPORTS = 0.3e9;
+/** A round costs the resolver ~0.085 SOL of pm-AMM market rent (measured, round 1). */
+export const ROUND_RESOLVER_COST_LAMPORTS = 0.1e9;
+/** Upgrade-authority keeps this much (its 1 SOL floor + one web-faucet refill) after topping up the resolver. */
+const UA_KEEP_LAMPORTS = 1.5e9;
+
+/** Resolver SOL for one more round, topped up from upgrade-authority when possible. False = don't open. */
+async function resolverReady(ctx: CrankCtx): Promise<{ ok: boolean; note: string }> {
+  const resolver = loadKey("resolver").publicKey;
+  const need = RESOLVER_RESERVE_LAMPORTS + ROUND_RESOLVER_COST_LAMPORTS;
+  const bal = await ctx.connection.getBalance(resolver, "confirmed");
+  if (bal >= need) return { ok: true, note: "" };
+  const ua = loadKey("upgrade-authority");
+  const amount = 0.6e9 - bal;
+  const uaBal = await ctx.connection.getBalance(ua.publicKey, "confirmed");
+  if (uaBal - amount < UA_KEEP_LAMPORTS) return { ok: false, note: `resolver ${(bal / 1e9).toFixed(3)} SOL and upgrade-authority ${(uaBal / 1e9).toFixed(3)} SOL: no round (resolver reserve kept for real results)` };
+  ctx.beforeSend();
+  const sig = await sendAndConfirmTransaction(ctx.connection, new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: resolver, lamports: amount })), [ua], { commitment: "confirmed" });
+  ctx.tx(`top up resolver ${(amount / 1e9).toFixed(3)} SOL from upgrade-authority (practice-round market rent; reserve ${RESOLVER_RESERVE_LAMPORTS / 1e9} SOL kept for real results)`, sig);
+  return { ok: true, note: "resolver topped up" };
+}
 
 export async function practiceJob(ctx: CrankCtx): Promise<string> {
   const out: string[] = [];
@@ -59,7 +82,9 @@ export async function practiceJob(ctx: CrankCtx): Promise<string> {
       if (a && Object.keys(a.result)[0] === "none") open++;
     }
     const last = rounds.length ? Math.max(...rounds.map((r) => r.openedAt)) : null;
-    if (roundDue({ now: ctx.now, lastOpenedAt: last, openCount: open })) {
+    const ready = roundDue({ now: ctx.now, lastOpenedAt: last, openCount: open }) ? await resolverReady(ctx) : null;
+    if (ready && !ready.ok) out.push(ready.note);
+    else if (ready) {
       const lease = new Lease("markets");
       const busy = await lease.acquire();
       if (busy) out.push(`round due but markets lease held by ${busy.holder}`);

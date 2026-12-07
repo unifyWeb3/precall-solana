@@ -7,8 +7,9 @@
 // the route reads the faucet wallet's recent signatures (their memos come back with them) and refuses:
 //   - a wallet that already got SOL in the last 24 h          (PER_WALLET_PER_DAY = 1)
 //   - an IP that already got SOL PER_IP_PER_DAY times in 24 h  (2)
-//   - when the faucet already sent GLOBAL_PER_DAY drips in 24 h (25 -> at most 0.5 SOL a day)
-//   - a wallet that already holds >= MIN_HAVE SOL
+//   - when the faucet already sent GLOBAL_PER_DAY drips in 24 h (60 x 0.004 = at most 0.24 SOL a day,
+//     inside the 0.48 SOL the faucet holds; the worker refills it to 0.5 when below 0.15)
+//   - a wallet that already holds >= MIN_HAVE SOL (= one drip: enough for a full run)
 // The faucet wallet itself is kept at most FAUCET_CAP_SOL (0.5) by the worker's top-up, so a total
 // failure of these checks loses at most that.
 import crypto from "node:crypto";
@@ -16,12 +17,15 @@ import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, Trans
 import { connection } from "@/lib/server/chain";
 
 export const dynamic = "force-dynamic";
-const DRIP_SOL = 0.02; // ~13 worst-case tester transactions (a tail that opens 2 token accounts ~0.0015 SOL)
+// One full run (unlock + back + claim) measured on fresh wallets 2026-12-07: 0.00214 SOL spent + a claim
+// fee + the 0.00089 SOL a wallet must keep to stay rent-exempt = 0.00304; +30% margin = 0.00395.
+// A wallet funded with exactly 0.004 completed unlock and back (fresh-run-3, OPS_LOG).
+const DRIP_SOL = 0.004;
 const DRIP = Math.round(DRIP_SOL * LAMPORTS_PER_SOL);
-const MIN_HAVE = Math.round(0.01 * LAMPORTS_PER_SOL);
+const MIN_HAVE = DRIP;
 const PER_WALLET_PER_DAY = 1;
 const PER_IP_PER_DAY = 2;
-const GLOBAL_PER_DAY = 25;
+const GLOBAL_PER_DAY = 60; // 60 x DRIP = 0.24 SOL <= faucet balance (0.48); never above what it holds
 const DAY = 24 * 3600;
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const burst = new Map<string, number>(); // per instance: one request per IP every 20 s
@@ -84,7 +88,7 @@ export async function POST(req: Request) {
     else if (drips.filter((d) => d.wallet === w).length >= PER_WALLET_PER_DAY) out.sol = { skipped: "this wallet already got test SOL in the last 24 h" };
     else if (drips.filter((d) => d.ip === tag).length >= PER_IP_PER_DAY) out.sol = { skipped: `this network already got test SOL ${PER_IP_PER_DAY} times in the last 24 h` };
     else if (drips.length >= GLOBAL_PER_DAY) out.sol = { skipped: "the site's daily SOL budget is used up; try again tomorrow" };
-    else if (faucetBal < DRIP + 0.01 * LAMPORTS_PER_SOL) out.sol = { skipped: "site SOL faucet is empty; tell the team" };
+    else if (faucetBal < DRIP + 0.002 * LAMPORTS_PER_SOL) out.sol = { skipped: "site SOL faucet is empty; tell the team" };
     else {
       const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
       const tx = new Transaction({ feePayer: kp.publicKey, blockhash, lastValidBlockHeight }).add(

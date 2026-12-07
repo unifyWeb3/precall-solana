@@ -32,8 +32,8 @@ const step = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1
 const solLog: [string, number][] = [];
 const solMark = async (what: string) => solLog.push([what, await conn.getBalance(kp.publicKey, "confirmed")]);
 
-const solSig = await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: w, lamports: 0.03e9 })), [ua], { commitment: "confirmed" });
-step(`0.03 SOL from upgrade-authority ${ex(solSig)}`);
+const solSig = await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: w, lamports: Math.round(Number(process.env.FUND_SOL ?? "0.03") * 1e9) })), [ua], { commitment: "confirmed" });
+step(`${process.env.FUND_SOL ?? "0.03"} SOL from upgrade-authority ${ex(solSig)}`);
 const f = await fetch(process.env.PM_AMM_FAUCET_URL!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.toBase58() }) });
 const fj = (await f.json()) as { amount?: number; signature?: string; error?: string };
 if (!f.ok) throw new Error(`pm-AMM faucet: ${fj.error ?? f.status}`);
