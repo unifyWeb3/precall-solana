@@ -11,6 +11,7 @@ import { withdrawThenReveal } from "../crank/reveal.ts";
 import { resolveGroups, settleCalls, type CrankCtx } from "../crank/settle.ts";
 import { withdrawGroup } from "../crank/withdraw.ts";
 import { Lease } from "../runtime/lease.ts";
+import { roundTester } from "./tester.ts";
 import { listRounds, openRound, roundDue, roundGroups, PRACTICE_DESK_KEY } from "./rounds.ts";
 
 /** The resolver also signs REAL results: a round opens only if the resolver keeps this much after it. */
@@ -73,6 +74,17 @@ export async function practiceJob(ctx: CrankCtx): Promise<string> {
     out.push(...(await settleCalls(ctx, active)));
   } catch (e) {
     out.push(`settle failed (${(e as Error).message.slice(0, 100)})`);
+  }
+  // 2b) Claim check: our round-tester wallet joins open rounds and claims settled ones (P0 on failure).
+  try {
+    const state = new Map<string, { lockTs: number; result: string } | null>();
+    for (const r of rounds) {
+      const a = await reader.account.call.fetchNullable(new PublicKey(r.call));
+      state.set(r.call, a ? { lockTs: Number(a.lockTs), result: Object.keys(a.result)[0]! } : null);
+    }
+    out.push(...(await roundTester(ctx, rounds, state)));
+  } catch (e) {
+    out.push(`round-tester failed (${(e as Error).message.slice(0, 100)})`);
   }
   // 3) Open a new round when due (every 4 h, at most 2 open, until Dec 16).
   try {

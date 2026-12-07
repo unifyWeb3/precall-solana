@@ -12,7 +12,7 @@ const OPS_LOG = path.resolve(import.meta.dirname, "../../../../research/OPS_LOG.
 const U = 1_000_000;
 // mUSDC each wallet keeps (desks keep everything: bonds).
 const FLOOR: Partial<Record<KeyName, number>> = { "desk-sharp": Infinity, "desk-volume": Infinity, "desk-test-a": Infinity, "desk-test-b": Infinity, relayer: 200, "demo-user": 100, "demo-user-2": 100 };
-const SKIP: KeyName[] = ["precall-program", "treasury", "web-faucet"];
+const SKIP: KeyName[] = ["precall-program", "treasury", "web-faucet", "round-tester"];
 
 export async function sweep(opts: { connection: Connection; mint: PublicKey; faucetUrl: string; beforeSend?: () => void; say?: (s: string) => void }): Promise<{ claimed: number; swept: number; treasury: number }> {
   if ((process.env.CLUSTER ?? "devnet") !== "devnet") throw new Error("sweep is devnet only");
