@@ -14,7 +14,9 @@
 // failure of these checks loses at most that.
 import crypto from "node:crypto";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { connection } from "@/lib/server/chain";
+import { USDC_MINT } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 // One full run (unlock + back + claim) measured on fresh wallets 2026-12-07: 0.00214 SOL spent + a claim
@@ -27,6 +29,10 @@ const PER_WALLET_PER_DAY = 1;
 const PER_IP_PER_DAY = 2;
 const GLOBAL_PER_DAY = 60; // 60 x DRIP = 0.24 SOL <= faucet balance (0.48); never above what it holds
 const DAY = 24 * 3600;
+// Fallback when the public pm-AMM faucet refuses (it has a shared daily cap): 25 test USDC from the
+// site faucet wallet (1 unlock + several backs), same per-wallet / per-IP / daily limits, its own memo.
+// The worker refills the wallet's test USDC from the treasury.
+const FALLBACK_USDC = 25_000_000n;
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const burst = new Map<string, number>(); // per instance: one request per IP every 20 s
 
@@ -38,13 +44,13 @@ function faucetKey(): Keypair | null {
 const ipTag = (ip: string, secret: string) => crypto.createHmac("sha256", crypto.createHash("sha256").update(`faucet-ip|${secret}`).digest()).update(ip).digest("hex").slice(0, 16);
 
 /** Recent drips from the faucet wallet's own signature list (memos included, no extra fetches). */
-async function recentDrips(from: PublicKey): Promise<{ wallet: string; ip: string }[]> {
+async function recentDrips(from: PublicKey, kind: "sol" | "usdc" = "sol"): Promise<{ wallet: string; ip: string }[]> {
   const now = Math.floor(Date.now() / 1000);
   const sigs = await connection().getSignaturesForAddress(from, { limit: 200 }, "confirmed");
   const out: { wallet: string; ip: string }[] = [];
   for (const s of sigs) {
     if (s.err || !s.memo || !s.blockTime || now - s.blockTime > DAY) continue;
-    const m = /precall-faucet w=(\w+) ip=(\w+)/.exec(s.memo);
+    const m = (kind === "sol" ? /precall-faucet w=(\w+) ip=(\w+)/ : /precall-faucet-usdc w=(\w+) ip=(\w+)/).exec(s.memo);
     if (m) out.push({ wallet: m[1]!, ip: m[2]! });
   }
   return out;
@@ -78,8 +84,10 @@ export async function POST(req: Request) {
     out.usdc = { error: (e as Error).message.slice(0, 120) };
   }
 
-  // SOL drip for fees and account rent.
   const kp = faucetKey();
+  if (out.usdc?.error && kp) out.usdc = await fallbackUsdc(kp, wallet, ipTag(ip, process.env.WEB_FAUCET_SECRET!), out.usdc.error);
+
+  // SOL drip for fees and account rent.
   if (!kp) out.sol = { skipped: "SOL drip not configured" };
   else {
     const tag = ipTag(ip, process.env.WEB_FAUCET_SECRET!);
@@ -107,4 +115,32 @@ export async function POST(req: Request) {
   }
   console.log(`faucet wallet=${w} usdc=${out.usdc?.signature ? "ok" : "no"} sol=${out.sol?.signature ? "ok" : (out.sol?.skipped ?? "no")}`);
   return Response.json(out, { headers: { "cache-control": "no-store" } });
+}
+
+/** Test USDC from the site faucet wallet when the public faucet refuses. Limits read from chain memos. */
+async function fallbackUsdc(kp: Keypair, wallet: PublicKey, tag: string, why: string): Promise<{ amount?: number; signature?: string; error?: string }> {
+  const conn = connection();
+  const w = wallet.toBase58();
+  const from = getAssociatedTokenAddressSync(USDC_MINT, kp.publicKey);
+  const to = getAssociatedTokenAddressSync(USDC_MINT, wallet);
+  try {
+    const [mine, theirs, drips] = await Promise.all([conn.getTokenAccountBalance(from, "confirmed").catch(() => null), conn.getTokenAccountBalance(to, "confirmed").catch(() => null), recentDrips(kp.publicKey, "usdc")]);
+    if (theirs && BigInt(theirs.value.amount) >= FALLBACK_USDC) return { error: `public faucet: ${why}; wallet already has ${theirs.value.uiAmountString} test USDC` };
+    if (drips.filter((d) => d.wallet === w).length >= PER_WALLET_PER_DAY) return { error: `public faucet: ${why}; this wallet already got test USDC from the site in the last 24 h` };
+    if (drips.filter((d) => d.ip === tag).length >= PER_IP_PER_DAY) return { error: `public faucet: ${why}; this network already got test USDC ${PER_IP_PER_DAY} times in the last 24 h` };
+    if (drips.length >= GLOBAL_PER_DAY) return { error: `public faucet: ${why}; the site's daily test USDC budget is used up` };
+    if (!mine || BigInt(mine.value.amount) < FALLBACK_USDC) return { error: `public faucet: ${why}; the site's test USDC is empty, tell the team` };
+    const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
+    const tx = new Transaction({ feePayer: kp.publicKey, blockhash, lastValidBlockHeight }).add(
+      createAssociatedTokenAccountIdempotentInstruction(kp.publicKey, to, wallet, USDC_MINT),
+      createTransferInstruction(from, to, kp.publicKey, FALLBACK_USDC),
+      new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [{ pubkey: kp.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(`precall-faucet-usdc w=${w} ip=${tag}`) }),
+    );
+    tx.sign(kp);
+    const sig = await conn.sendRawTransaction(tx.serialize());
+    const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+    return res.value.err ? { error: `test USDC transfer failed: ${JSON.stringify(res.value.err)}` } : { amount: Number(FALLBACK_USDC) / 1e6, signature: sig };
+  } catch (e) {
+    return { error: `public faucet: ${why}; site fallback failed: ${(e as Error).message.split("\n")[0]!.slice(0, 100)}` };
+  }
 }

@@ -15,7 +15,7 @@ import { demoUnlocks, resolveGroups, settleCalls, type CrankCtx } from "../crank
 import { overdueWithdrawals, withdrawGroup } from "../crank/withdraw.ts";
 import { publicHeartbeat } from "./publicHeartbeat.ts";
 import { practiceJob, practiceRoundGroupSet } from "../practice/job.ts";
-import { backfillViews, topUpDesks, topUpWebFaucet } from "../crank/view.ts";
+import { backfillViews, topUpDesks, topUpWebFaucet, topUpWebFaucetUsdc } from "../crank/view.ts";
 import { loadRegistry } from "../results/registry.ts";
 import type { KeyName } from "../../../../scripts/keys.ts";
 import { publishJob } from "../jobs/publish.ts";
@@ -188,6 +188,10 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
     const c = ctx("web-faucet SOL refill");
     return topUpWebFaucet({ connection, beforeSend: c.beforeSend, tx: c.tx, critical: c.critical });
   });
+  await job("faucet-usdc", async () => {
+    const c = ctx("web-faucet test USDC refill");
+    return topUpWebFaucetUsdc({ connection, mint, beforeSend: c.beforeSend, tx: c.tx });
+  });
 
   // 7e) Web view copy (WEB_VIEW_KEY) for every open call that lacks one (backfill included).
   await job("view-copy", async () => {
@@ -209,7 +213,11 @@ export async function runTick(opts: { connection: Connection; lease: Lease; tick
   });
 
   // 9) Hourly faucet sweep into the treasury (project wallets only, logged in OPS_LOG).
+  // OFF since 2026-12-07 09:10Z: the public pm-AMM faucet has a shared daily cap that testers (and
+  // other projects) need; we took 80k mUSDC on Dec 6 and it hit the cap on Dec 7. The treasury holds
+  // ~93k mUSDC, enough for every remaining market. Set FAUCET_SWEEP=on to run it again.
   await job("faucet-sweep", async () => {
+    if (process.env.FAUCET_SWEEP !== "on") return "off (public faucet left to testers)";
     const last = fs.existsSync(SWEEP_STATE) ? (JSON.parse(fs.readFileSync(SWEEP_STATE, "utf8")) as { at: string }).at : null;
     if (last && Date.now() - Date.parse(last) < SWEEP_EVERY_MS) return `next after ${new Date(Date.parse(last) + SWEEP_EVERY_MS).toISOString()}`;
     fs.writeFileSync(SWEEP_STATE, JSON.stringify({ at: new Date().toISOString() })); // before sending: a crash must not re-sweep every tick

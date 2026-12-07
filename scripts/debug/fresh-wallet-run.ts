@@ -9,7 +9,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { utils } from "@anchor-lang/core";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionMessage, VersionedTransaction, sendAndConfirmTransaction } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { ALL_DESKS, PM_AMM_PROGRAM_ID, USDC_MINT, deskPda, pickMessage } from "../../apps/web/lib/config.ts";
 import { tailIxs, unlockIxs } from "../../apps/web/lib/tx.ts";
@@ -34,10 +34,10 @@ const solMark = async (what: string) => solLog.push([what, await conn.getBalance
 
 const solSig = await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: ua.publicKey, toPubkey: w, lamports: Math.round(Number(process.env.FUND_SOL ?? "0.03") * 1e9) })), [ua], { commitment: "confirmed" });
 step(`${process.env.FUND_SOL ?? "0.03"} SOL from upgrade-authority ${ex(solSig)}`);
-const f = await fetch(process.env.PM_AMM_FAUCET_URL!, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.toBase58() }) });
-const fj = (await f.json()) as { amount?: number; signature?: string; error?: string };
-if (!f.ok) throw new Error(`pm-AMM faucet: ${fj.error ?? f.status}`);
-step(`${fj.amount} test USDC from the public pm-AMM faucet ${ex(fj.signature!)}`);
+// 25 test USDC from our treasury (not the public pm-AMM faucet: its shared daily cap is for testers).
+const treasury = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.join(ROOT, "keys/treasury.json"), "utf8"))));
+const usdcSig = await sendAndConfirmTransaction(conn, new Transaction().add(createAssociatedTokenAccountIdempotentInstruction(treasury.publicKey, getAssociatedTokenAddressSync(USDC_MINT, w), w, USDC_MINT), createTransferInstruction(getAssociatedTokenAddressSync(USDC_MINT, treasury.publicKey), getAssociatedTokenAddressSync(USDC_MINT, w), treasury.publicKey, 25_000_000n)), [treasury], { commitment: "confirmed" });
+step(`25 test USDC from the treasury ${ex(usdcSig)}`);
 await solMark("funded");
 
 const send = async (ixs: Parameters<Transaction["add"]>) => sendAndConfirmTransaction(conn, new Transaction().add(...ixs), [kp], { commitment: "confirmed" });

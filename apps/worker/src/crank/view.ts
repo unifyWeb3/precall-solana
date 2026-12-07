@@ -3,6 +3,7 @@
 // skipped. Also the desk SOL top-up the view rent needs (user rule, 2026-12-05).
 import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
 import { Keypair, PublicKey, SystemProgram, Transaction, type Connection } from "@solana/web3.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import idl from "../../../../packages/sdk/idl/precall.json" with { type: "json" };
 import { deskPda, viewPda } from "../../../../packages/sdk/src/pda.ts";
 import { loadKey, type KeyName } from "../../../../scripts/keys.ts";
@@ -84,3 +85,21 @@ export async function topUpWebFaucet(opts: { connection: Connection; beforeSend:
 }
 
 export { PublicKey };
+
+/** Web-faucet test USDC (fallback when the public pm-AMM faucet is capped): refill from the treasury
+ *  to the cap only when below `low`. The route sends at most 60 x 25 = 1500 a day. */
+export const FAUCET_USDC = { low: 500_000_000n, cap: 1_500_000_000n };
+export async function topUpWebFaucetUsdc(opts: { connection: Connection; mint: PublicKey; beforeSend: () => void; tx: (what: string, sig: string) => void }): Promise<string> {
+  const { connection, mint } = opts;
+  const pk = loadKey("web-faucet").publicKey;
+  const ata = getAssociatedTokenAddressSync(mint, pk);
+  const bal = (await connection.getAccountInfo(ata)) ? BigInt((await connection.getTokenAccountBalance(ata, "confirmed")).value.amount) : 0n;
+  if (bal >= FAUCET_USDC.low) return `web-faucet ${Number(bal) / 1e6} test USDC`;
+  const treasury = loadKey("treasury");
+  const need = FAUCET_USDC.cap - bal;
+  opts.beforeSend();
+  const sig = await connection.sendTransaction(new Transaction().add(createAssociatedTokenAccountIdempotentInstruction(treasury.publicKey, ata, pk, mint), createTransferInstruction(getAssociatedTokenAddressSync(mint, treasury.publicKey), ata, treasury.publicKey, need)), [treasury]);
+  await connection.confirmTransaction(sig, "confirmed");
+  opts.tx(`refill web-faucet ${Number(need) / 1e6} test USDC from treasury (fallback for the capped public faucet)`, sig);
+  return `web-faucet +${Number(need) / 1e6} test USDC`;
+}
