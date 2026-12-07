@@ -7,7 +7,7 @@ type V = {
   publish: { signature: string; commitment: string } | null;
   reveal: { signature: string; outcome: number; salt: string; reasoningSha256: string } | null;
   recomputed: string | null;
-  status: "match" | "mismatch" | "not-revealed" | "no-publish";
+  status: "match" | "mismatch" | "not-revealed" | "no-publish" | "history-too-long" | "rpc-limit";
   error?: string;
 };
 const tx = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
@@ -41,6 +41,8 @@ export function VerifyCall({ call }: { call: string }) {
               {v.status === "mismatch" && "Mismatch: the reveal does not hash to the committed fingerprint."}
               {v.status === "not-revealed" && "Not revealed yet: only the fingerprint is public."}
               {v.status === "no-publish" && "No publish transaction found for this address."}
+              {v.status === "history-too-long" && "This call has too much history to check here. Run the command below; it reads the full history."}
+              {v.status === "rpc-limit" && "The check hit its per-request limit. Try again in a minute, or run the command below."}
             </p>
             {v.publish && (
               <p className="text-muted">
