@@ -147,3 +147,47 @@ export function parseWalletLists(md: string, base: Record<string, string>): Wall
   for (const a of Object.keys(lists.own)) delete lists.outside[a]; // own always wins
   return lists;
 }
+
+/** Why an unconfirmed wallet looks linked to us, or null. Linked = any of our project keys (other than
+ *  the public site faucet) paid it SOL or test USDC in its first transactions, or its site-faucet
+ *  requests share a network tag with another wallet (a shared faucet pattern). Conservative on purpose:
+ *  a linked wallet is never counted, and "not linked" is still not "confirmed". */
+export async function linkage(conn: Connection, wallets: string[], lists: WalletLists, opts: { faucet: string; usdcMint: string }): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  // Faucet network tags from the site faucet's own memos ("precall-faucet[-usdc] w=<wallet> ip=<hmac>").
+  const tagOf = new Map<string, Set<string>>();
+  const walletsByTag = new Map<string, Set<string>>();
+  const fsigs = await conn.getSignaturesForAddress(new PublicKey(opts.faucet), { limit: 1000 }, "confirmed").catch(() => []);
+  for (const s of fsigs) {
+    const m = s.memo ? /precall-faucet(?:-usdc)? w=(\w+) ip=(\w+)/.exec(s.memo) : null;
+    if (!m) continue;
+    (tagOf.get(m[1]!) ?? tagOf.set(m[1]!, new Set()).get(m[1]!)!).add(m[2]!);
+    (walletsByTag.get(m[2]!) ?? walletsByTag.set(m[2]!, new Set()).get(m[2]!)!).add(m[1]!);
+  }
+  for (const w of wallets) {
+    let why: string | null = null;
+    const shared = [...(tagOf.get(w) ?? [])].flatMap((t) => [...(walletsByTag.get(t) ?? [])]).filter((x) => x !== w);
+    if (shared.length) why = `shares a faucet network with ${shared.length} other wallet${shared.length === 1 ? "" : "s"}`;
+    if (!why) {
+      const sigs = (await conn.getSignaturesForAddress(new PublicKey(w), { limit: 1000 }, "confirmed").catch(() => [])).filter((s) => !s.err).reverse().slice(0, 12);
+      const txs = sigs.length ? await conn.getParsedTransactions(sigs.map((s) => s.signature), { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => []) : [];
+      for (const tx of txs) {
+        if (!tx?.meta) continue;
+        const keys = tx.transaction.message.accountKeys.map((k) => k.pubkey.toBase58());
+        const payer = keys[0]!;
+        if (payer === w || payer === opts.faucet || lists.own[payer] === undefined) continue;
+        const i = keys.indexOf(w);
+        const sol = i >= 0 ? tx.meta.postBalances[i]! - tx.meta.preBalances[i]! : 0;
+        const pre = tx.meta.preTokenBalances?.find((b) => b.owner === w && b.mint === opts.usdcMint);
+        const post = tx.meta.postTokenBalances?.find((b) => b.owner === w && b.mint === opts.usdcMint);
+        const usdc = Number(post?.uiTokenAmount.amount ?? 0) - Number(pre?.uiTokenAmount.amount ?? 0);
+        if (sol > 0 || usdc > 0) {
+          why = `funded by our key (${lists.own[payer]})`;
+          break;
+        }
+      }
+    }
+    out.set(w, why);
+  }
+  return out;
+}

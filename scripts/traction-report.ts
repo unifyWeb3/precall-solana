@@ -12,7 +12,7 @@ import idl from "../packages/sdk/idl/precall.json" with { type: "json" };
 import { PM_AMM_PROGRAM_ID } from "../packages/sdk/src/pmAmm.ts";
 import { DESKS, HOUSE_WALLETS, RESOLVER, USDC_MINT, WEB_FAUCET, deskPda } from "../apps/web/lib/config.ts";
 import { loadRegistry } from "../apps/worker/src/results/registry.ts";
-import { classify, collectActivity, parseWalletLists, statusOf, type MarketRef, type WalletActivity } from "../apps/web/lib/traction-core.ts";
+import { classify, collectActivity, linkage, parseWalletLists, statusOf, type MarketRef, type WalletActivity } from "../apps/web/lib/traction-core.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -103,7 +103,13 @@ if (process.argv.includes("--json")) {
 console.log(`Traction report, pulled ${pulled} from ${redact(conn.rpcEndpoint).replace(/\?.*/, "")} (devnet)`);
 console.log(`Markets scanned: ${markets.length} (${markets.filter((m) => m.kind === "real").length} real, ${markets.filter((m) => m.kind === "practice").length} practice/rehearsal)\n`);
 console.log(`HEADLINE confirmed outside wallets that unlocked or traded (any market): ${all.outside.active.length} = ${real.outside.active.length} on real matches, ${practice.outside.active.length} on practice rounds (a wallet can be in both)`);
-console.log(`  confirmed outside, faucet only (not counted): ${all.outside.faucetOnly.length}\n`);
+const links = await linkage(conn, all.unknown.active.map((w) => w.wallet), lists, { faucet: WEB_FAUCET.toBase58(), usdcMint: USDC_MINT.toBase58() });
+const notLinked = all.unknown.active.filter((w) => !links.get(w.wallet));
+console.log(`OUTSIDE, NOT LINKED TO US (not counted): ${notLinked.length} ${notLinked.map((w) => w.wallet).join(", ")}`);
+for (const w of all.unknown.active.filter((x) => links.get(x.wallet))) console.log(`  linked, excluded: ${w.wallet} (${links.get(w.wallet)})`);
+console.log(`OURS (never counted): ${all.own.active.length}`);
+console.log(`pm-AMM trading by wallets that aren't ours: ${(all.outside.volumeUsdc + all.unknown.volumeUsdc).toFixed(2)} USDC volume, ${(all.outside.feesUsdc + all.unknown.feesUsdc).toFixed(2)} USDC fees, ${all.outside.trades + all.unknown.trades} trades`);
+console.log(`Took test funds only (not counted): ${all.outside.faucetOnly.length + all.unknown.faucetOnly.length}\n`);
 for (const [name, b] of [["Confirmed outside, real matches", real.outside], ["Unconfirmed, real matches (not counted)", real.unknown], ["Unconfirmed, practice (not counted)", practice.unknown], ["Own test activity", all.own]] as const)
   console.log(`${name}: ${b.active.length} wallets that unlocked or traded (${b.unlocks} unlocks, ${b.trades} trades, ${b.volumeUsdc.toFixed(2)} mUSDC volume, ${b.feesUsdc.toFixed(2)} mUSDC fees); ${b.faucetOnly.length} faucet-only wallets`);
 console.log("(own line: everything)\n");

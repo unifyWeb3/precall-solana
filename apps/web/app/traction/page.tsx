@@ -71,23 +71,84 @@ export default async function Traction() {
         </p>
       </header>
 
-      <section className="rounded-[var(--radius-card)] border-2 border-pitch bg-surface p-5">
-        <h2 className="text-lg font-semibold">Confirmed outside wallets</h2>
-        <p className="text-sm text-muted">Counted. Any market: real matches and practice rounds. Each wallet counted once.</p>
-        <p className="mt-3">
-          <span className="figure text-4xl font-semibold">{t.any.outside.active.length}</span> <span className="text-sm text-muted">wallet{t.any.outside.active.length === 1 ? "" : "s"} that unlocked or traded</span>
-        </p>
-        <p className="mt-1 text-sm">
-          <span className="figure">{t.real.outside.active.length}</span> on real matches, <span className="figure">{t.practice.outside.active.length}</span> on practice rounds
-          <span className="text-xs text-muted"> (a wallet can be in both)</span>
-        </p>
-        <p className="mt-3 text-xs">
-          Wallets: <Wallets ws={t.any.outside.active} />
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          Took test funds only, no unlock or trade (not counted): <span className="figure">{t.any.outside.faucetOnly.length}</span> <Wallets ws={t.any.outside.faucetOnly} />
-        </p>
+      <section aria-label="Wallets that unlocked or traded, any market" className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-[var(--radius-card)] border-2 border-pitch bg-surface p-4">
+          <h2 className="font-semibold">Confirmed outside</h2>
+          <p className="mt-2">
+            <span className="figure text-4xl font-semibold">{t.any.outside.active.length}</span>
+          </p>
+          <p className="text-sm">
+            <span className="figure">{t.real.outside.active.length}</span> on real matches, <span className="figure">{t.practice.outside.active.length}</span> on practice rounds
+          </p>
+          <p className="mt-2 text-xs text-muted">Counted. A wallet moves here only when the team confirms in writing that nobody on it controls it.</p>
+          <p className="mt-2 text-xs">
+            <Wallets ws={t.any.outside.active} />
+          </p>
+        </div>
+        <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <h2 className="font-semibold">Outside, not linked to us</h2>
+          <p className="mt-2">
+            <span className="figure text-4xl font-semibold">{t.notLinked.length}</span>
+          </p>
+          <p className="text-sm text-muted">not counted until confirmed</p>
+          <p className="mt-2 text-xs text-muted">Not in our wallet list, never funded by our keys, no shared faucet pattern.</p>
+          <p className="mt-2 text-xs">
+            <Wallets ws={t.notLinked} />
+          </p>
+          {t.linked.length > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              Also unconfirmed but linked, so excluded:{" "}
+              {t.linked.map((l, i) => (
+                <span key={l.wallet}>
+                  {i > 0 && "; "}
+                  <a className="num underline" href={explorerAccount(l.wallet)} target="_blank" rel="noreferrer">
+                    {short(l.wallet)}
+                  </a>{" "}
+                  ({l.why})
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+        <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <h2 className="font-semibold">Ours</h2>
+          <p className="mt-2">
+            <span className="figure text-4xl font-semibold">{t.own.active.length}</span>
+          </p>
+          <p className="text-sm text-muted">never counted</p>
+          <p className="mt-2 text-xs text-muted">Analysts, treasury, demo and test wallets, including the wallets we use to test every deploy.</p>
+        </div>
       </section>
+      <p className="text-xs text-muted">
+        Wallets that unlocked or traded on any market. Took test funds only (not counted): <span className="figure">{t.any.outside.faucetOnly.length + t.any.unknown.faucetOnly.length}</span>.
+      </p>
+
+      <section aria-labelledby="mkt-h" className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
+        <h2 id="mkt-h" className="font-semibold">
+          pm-AMM trading by wallets that aren&apos;t ours
+        </h2>
+        <dl className="mt-3 grid grid-cols-3 gap-3">
+          {[
+            ["Volume", `${money(t.market.volumeUsdc)} USDC`],
+            ["Fees", `${money(t.market.feesUsdc)} USDC`],
+            ["Trades", String(t.market.trades)],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-xs text-muted">{k}</dt>
+              <dd className="figure text-2xl font-semibold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-xs text-muted">Test USDC on devnet, confirmed and unconfirmed wallets together, real matches and practice rounds.</p>
+      </section>
+
+      <p className="text-xs text-muted">
+        Method: every unlock, pm-AMM trade, claim and site-faucet payment on our markets, read from Solana devnet; our wallet list applied; unconfirmed wallets checked for funding from our keys and shared faucet networks. Reproduce it with{" "}
+        <a className="underline" href="https://github.com/unifyWeb3/precall-solana/blob/main/scripts/traction-report.ts">
+          <code>pnpm traction:report</code>
+        </a>
+        .
+      </p>
 
       <h2 className="pt-2 text-sm font-medium text-muted">
         Real matches · {t.calls.real} pick{t.calls.real === 1 ? "" : "s"} published, {t.calls.settled} settled

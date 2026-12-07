@@ -22,6 +22,7 @@ for (const f of wallets) {
     const sig = await sendAndConfirmTransaction(conn, new Transaction().add(...(await claimUnlockerIxs(conn, kp.publicKey, call))), [kp], { commitment: "confirmed" });
     const after = await conn.getBalance(kp.publicKey, "confirmed");
     console.log(`claim ${f.replace(".json", "")} on ${c.id.slice(0, 8)}: https://solscan.io/tx/${sig}?cluster=devnet (SOL change ${after - before} lamports)`);
+    fs.appendFileSync(path.join(ROOT, "../research/OPS_LOG.md"), `| ${new Date().toISOString().slice(0, 16).replace("T", " ")} | CLAIM CHECK OK: ${f.replace(".json", "")} (ours) claim_unlocker on settled practice call ${c.id}, SOL change ${after - before} lamports | claim works after a round settles | https://solscan.io/tx/${sig}?cluster=devnet |\n`);
     n++;
   }
 }

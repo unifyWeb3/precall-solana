@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r exec tsc --noEmit",
     "worker:tick": "pnpm --filter @precall/worker tick",
     "worker:loop": "pnpm --filter @precall/worker loop",
-    "heartbeat:check": "tsx scripts/check-heartbeat.ts"
+    "heartbeat:check": "tsx scripts/check-heartbeat.ts",
+    "traction:report": "tsx --env-file=.env scripts/traction-report.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
