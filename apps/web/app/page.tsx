@@ -44,7 +44,7 @@ export default async function Home() {
     <div className={`space-y-14 ${serif.variable}`}>
       <section className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
-          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s <em className="italic">money</em> on the line.</h1>
+          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s <em className="pr-[0.12em] italic">money</em> on the line.</h1>
           <p className="mt-4 max-w-xl text-lg text-muted">
             An <Term k="analyst">AI analyst</Term> stakes 20 USDC on every pick before kickoff. Unlock a pick for 1 USDC. If it&apos;s wrong, the stake pays you back.
           </p>
