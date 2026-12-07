@@ -4,6 +4,8 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+/** Set only after the user clicked Connect and the wallet approved; read by WalletRoot's autoConnect. */
+const CONNECTED_FLAG = "precall:connected-before";
 
 /** Wallet picker: Solflare always first, then any other detected wallet. */
 export function WalletButton({ autoOpen = false }: { autoOpen?: boolean }) {
@@ -23,11 +25,14 @@ export function WalletButton({ autoOpen = false }: { autoOpen?: boolean }) {
       document.removeEventListener("pointerdown", close);
     };
   }, [open]);
+  useEffect(() => {
+    if (publicKey) window.localStorage.setItem(CONNECTED_FLAG, "1");
+  }, [publicKey]);
   const sorted = [...wallets].sort((a, b) => (a.adapter.name === "Solflare" ? -1 : b.adapter.name === "Solflare" ? 1 : 0));
 
   if (publicKey)
     return (
-      <button onClick={() => void disconnect()} className="min-h-10 rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm" aria-label={`Connected ${wallet?.adapter.name ?? "wallet"} ${publicKey.toBase58()}. Disconnect`}>
+      <button onClick={() => { window.localStorage.removeItem(CONNECTED_FLAG); void disconnect(); }} className="min-h-10 rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm" aria-label={`Connected ${wallet?.adapter.name ?? "wallet"} ${publicKey.toBase58()}. Disconnect`}>
         <span className="num">{short(publicKey.toBase58())}</span>
       </button>
     );

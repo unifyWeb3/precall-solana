@@ -1,4 +1,5 @@
 "use client";
+import { signSimulateSend } from "@/lib/send";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -34,7 +35,7 @@ export default function MyCalls() {
 /** Picks this wallet unlocked that still have an unlock account (claimed picks drop off), with the claim right here. */
 function MyCallsInner() {
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
+  const { publicKey, sendTransaction, signTransaction } = useWallet();
   const toast = useToast();
   const [rows, setRows] = useState<CallView[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -67,11 +68,7 @@ function MyCallsInner() {
     setBusy(c.call);
     setErr(null);
     try {
-      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-      const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(...(await claimUnlockerIxs(connection, publicKey, new PublicKey(c.call))));
-      const sig = await sendTransaction(tx, connection);
-      const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      if (res.value.err) throw new Error(`claim failed on chain: ${JSON.stringify(res.value.err)}`);
+      const sig = await signSimulateSend({ connection, payer: publicKey, ixs: await claimUnlockerIxs(connection, publicKey, new PublicKey(c.call)), what: "claim", signTransaction, sendTransaction });
       setDone((d) => ({ ...d, [c.call]: sig }));
       const o = owed(c);
       toast({ tone: "ok", text: o.amount ? `${usd(o.amount)} USDC claimed for ${c.label}.` : `Unlock closed for ${c.label}.`, sig });

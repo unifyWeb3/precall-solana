@@ -17,7 +17,8 @@ import { WalletButton } from "./WalletButton";
 import { useTestFunds } from "./TestFunds";
 import { useToast } from "./Toast";
 import { Icon } from "./Icon";
-import { DevnetGuide } from "./DevnetGuide";
+import { DevnetGuide, WalletWarningNote } from "./DevnetGuide";
+import { signSimulateSend } from "@/lib/send";
 import { LocalTime } from "./Countdown";
 import { isPractice } from "@/lib/labels";
 import { Term } from "./Term";
@@ -40,7 +41,7 @@ const btnSecondary = "inline-flex min-h-11 w-full items-center justify-center ga
 
 export function CallActions({ c, legs, prices, marketResolved, winningLeg, marketEnd }: { c: CallView; legs: string[]; prices: [number, number, number] | null; marketResolved: boolean; winningLeg: number | null; marketEnd: number }) {
   const { connection } = useConnection();
-  const { publicKey, sendTransaction, signMessage } = useWallet();
+  const { publicKey, sendTransaction, signTransaction, signMessage } = useWallet();
   const anchorWallet = useAnchorWallet();
   const toast = useToast();
   const funds = useTestFunds();
@@ -86,11 +87,7 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
 
   const send = async (what: string, ixs: TransactionInstruction[]) => {
     if (!publicKey) throw new Error("Connect a wallet first");
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-    const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
-    const sig = await sendTransaction(tx, connection);
-    const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-    if (res.value.err) throw new Error(`${what} failed on chain: ${JSON.stringify(res.value.err)}`);
+    const sig = await signSimulateSend({ connection, payer: publicKey, ixs, what, signTransaction, sendTransaction });
     toast({ tone: "ok", text: what, sig });
     return sig;
   };
@@ -237,6 +234,7 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
               <WalletButton />
             </div>
             <DevnetGuide />
+            <WalletWarningNote />
           </>
         )}
 

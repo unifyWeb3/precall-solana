@@ -8,11 +8,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { utils } from "@anchor-lang/core";
-import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionMessage, VersionedTransaction, sendAndConfirmTransaction } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionMessage, VersionedTransaction, sendAndConfirmTransaction, type TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { ALL_DESKS, PM_AMM_PROGRAM_ID, USDC_MINT, deskPda, pickMessage } from "../../apps/web/lib/config.ts";
 import { tailIxs, unlockIxs } from "../../apps/web/lib/tx.ts";
+import { signSimulateSend } from "../../apps/web/lib/send.ts";
 
 const [callId, name, site = "https://precall-solana.vercel.app"] = process.argv.slice(2);
 if (!callId || !name) throw new Error("usage: fresh-wallet-run.ts <call> <name> [site]");
@@ -40,12 +41,24 @@ const usdcSig = await sendAndConfirmTransaction(conn, new Transaction().add(crea
 step(`25 test USDC from the treasury ${ex(usdcSig)}`);
 await solMark("funded");
 
-const send = async (ixs: Parameters<Transaction["add"]>) => sendAndConfirmTransaction(conn, new Transaction().add(...ixs), [kp], { commitment: "confirmed" });
+// Tester transactions take the browser's path: the live site's /api/rpc proxy and the page's own
+// signSimulateSend (simulate, sign, submit with preflight, confirm), with this keypair as the wallet.
+const siteConn = new Connection(`${site}/api/rpc`, "confirmed");
+const signTransaction = async <T extends Transaction>(tx: T) => {
+  tx.partialSign(kp);
+  return tx;
+};
+const send = async (ixs: TransactionInstruction[], what = "tx") => {
+  const t = Date.now();
+  const sig = await signSimulateSend({ connection: siteConn, payer: w, ixs, what, signTransaction, sendTransaction: async () => { throw new Error("unused"); } });
+  console.log(`  (${what}: simulated, signed, sent and confirmed via ${site}/api/rpc in ${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  return sig;
+};
 const calls = (await (await fetch(`${site}/api/calls?all=1`)).json()) as { calls: { call: string; deskId: string; group: string }[] };
 const c = calls.calls.find((x) => x.call === callId);
 if (!c) throw new Error(`call ${callId} not listed by ${site}/api/calls?all=1`);
 const desk = deskPda(ALL_DESKS.find((d) => d.id === c.deskId)!.authority);
-step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk)))}`);
+step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk), "unlock"))}`);
 await solMark("unlock");
 
 const issuedAt = new Date().toISOString();
@@ -68,7 +81,7 @@ const sim = await conn.simulateTransaction(vtx, { sigVerify: false, replaceRecen
 if (sim.value.err) throw new Error(`simulation: ${JSON.stringify(sim.value.err)}`);
 const quoted = Number(Buffer.from(sim.value.accounts![0]!.data[0], "base64").readBigUInt64LE(64)) / 1e6;
 step(`quote (simulated, as the order ticket does): 5 USDC -> ${quoted.toFixed(4)} shares`);
-step(`back 5 USDC ${ex(await send(ixs))}`);
+step(`back 5 USDC ${ex(await send(ixs, "back"))}`);
 await solMark("back");
 const got = Number((await conn.getTokenAccountBalance(yesAta)).value.amount) / 1e6;
 step(`holding ${got.toFixed(4)} shares; quote vs actual ${(got - quoted).toFixed(6)}`);
