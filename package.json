@@ -17,7 +17,8 @@
     "heartbeat:check": "tsx scripts/check-heartbeat.ts",
     "traction:report": "tsx --env-file=.env scripts/traction-report.ts",
     "claims:verify": "tsx --env-file=.env scripts/verify-claims.ts",
-    "claims:write": "tsx --env-file=.env scripts/verify-claims.ts --write"
+    "claims:write": "tsx --env-file=.env scripts/verify-claims.ts --write",
+    "submission:gen": "tsx scripts/gen-submission.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
