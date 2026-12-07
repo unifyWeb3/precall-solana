@@ -7,7 +7,8 @@
     "dev": "next dev -p 3100",
     "build": "node scripts/gen-wallet-lists.mjs && node scripts/gen-passed.mjs && next build && node scripts/check-client-secrets.mjs",
     "start": "next start -p 3100",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
