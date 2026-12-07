@@ -24,7 +24,23 @@ export async function signSimulateSend(opts: {
     const signed = await opts.signTransaction(tx);
     sig = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: false, preflightCommitment: "confirmed" });
   } else sig = await opts.sendTransaction(tx, connection);
-  const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-  if (res.value.err) throw new Error(`${what} failed on chain: ${JSON.stringify(res.value.err)}`);
+  await confirmByPolling(connection, sig, lastValidBlockHeight, what);
   return sig;
+}
+
+/** Confirmation without websockets (the site's /api/rpc proxy is HTTP only): poll the signature status
+ *  until confirmed, failed, or the blockhash has expired with the transaction still unseen. */
+export async function confirmByPolling(connection: Connection, sig: string, lastValidBlockHeight: number, what: string): Promise<void> {
+  for (let i = 0; ; i++) {
+    const st = (await connection.getSignatureStatuses([sig], { searchTransactionHistory: false })).value[0];
+    if (st?.err) throw new Error(`${what} failed on chain: ${JSON.stringify(st.err)}`);
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) return;
+    if (i % 5 === 4 && (await connection.getBlockHeight("confirmed")) > lastValidBlockHeight) {
+      const last = (await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })).value[0];
+      if (last?.err) throw new Error(`${what} failed on chain: ${JSON.stringify(last.err)}`);
+      if (last) return;
+      throw new Error(`${what} was not confirmed in time and has expired; nothing was charged. Try again.`);
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
