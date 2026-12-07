@@ -11,9 +11,9 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 - **Public API (preview only, never the pick):** `GET /api/v1/calls`, `GET /api/v1/calls/:id`
 - **System status:** https://precall-solana.vercel.app/status (worker heartbeat read from chain, next deadlines)
 
-> Work in progress for the Solana Foundation "Perps and Prediction Markets" hackathon (Dec 1–8, 2026). Built during the hackathon. This is Precall (precall.fun); it is not related to precallipo.com.
+> Work in progress for the Solana Foundation "Perps and Prediction Markets" hackathon (Dec 1–8, 2026). Built during the hackathon: this repository's first commit is 2026-12-03.
 >
-> **Council rebuilt for Solana during Dec 1–8.** The earlier Arc build's code was lost. The five roles (tactical, stats, squad, context, skeptic) and the four gates carry over as concepts; every threshold below was set fresh from this week's data.
+> **Council built during Dec 1–8.** Five roles (tactical, stats, squad, context, skeptic) and four gates; every threshold below was set from this week's data.
 
 ## Devnet addresses
 

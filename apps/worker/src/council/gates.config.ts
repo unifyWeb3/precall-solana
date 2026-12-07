@@ -1,5 +1,5 @@
-// Council gate thresholds. Council rebuilt for Solana during Dec 1-8, 2026 (the Arc build's code
-// is lost, so no Arc threshold is reused). Every value has a one-line reason. Data:
+// Council gate thresholds, set during Dec 1-8, 2026 from this week's data. Every value has a
+// one-line reason. Data:
 // research/evidence/gate-analysis.json (58 ESPN fixtures Dec 3-8 with DraftKings 1X2 odds;
 // pm-AMM source sparkfun-labs/pm-amm @ d5b407b). README lists these values.
 

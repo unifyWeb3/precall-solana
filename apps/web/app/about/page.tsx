@@ -130,7 +130,6 @@ export default function About() {
         </ul>
       </section>
 
-      <p className="text-xs text-muted">Precall (precall.fun) is not related to PreCall (precallipo.com).</p>
     </div>
   );
 }

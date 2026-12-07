@@ -59,7 +59,20 @@ function Line({ title, note, b, headline, faucet = true }: { title: string; note
 }
 
 export default async function Traction() {
-  const t = await traction();
+  let t: Awaited<ReturnType<typeof traction>>;
+  try {
+    t = await traction();
+  } catch (e) {
+    // At build time a throttled RPC must not fail the deploy: ship this state and let the 5-minute
+    // refresh fill the page. At runtime rethrow, so the last good page keeps being served.
+    if (process.env.NEXT_PHASE !== "phase-production-build") throw e;
+    return (
+      <div className="max-w-3xl space-y-3">
+        <h1 className="text-3xl font-semibold tracking-tight">Traction</h1>
+        <p className="text-muted">Couldn&apos;t read Solana devnet just now. This page refreshes every 5 minutes; the same numbers come from <code>pnpm traction:report</code>.</p>
+      </div>
+    );
+  }
   const pulled = new Date(t.pulledAt * 1000).toISOString().replace("T", " ").slice(0, 16);
   return (
     <div className="max-w-3xl space-y-5">
