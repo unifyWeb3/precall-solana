@@ -23,3 +23,9 @@ export const PASS_TEXT: Record<PassCategory, string> = {
 export function passedOn(now = Date.now()): Passed[] {
   return (snapshot.passed as Passed[]).filter((p) => Date.parse(p.kickoff) <= now);
 }
+
+/** Council totals from the same evidence files, as of the deploy (`at`). */
+export const councilCounts = (): { studied: number; published: number; passedOn: number; passedKickedOff: number; at: string } => {
+  const c = (snapshot as { counts?: { studied: number; published: number; passedOn: number; passedKickedOff: number } }).counts ?? { studied: 0, published: 0, passedOn: 0, passedKickedOff: 0 };
+  return { ...c, at: snapshot.at as string };
+};

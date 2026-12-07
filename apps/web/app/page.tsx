@@ -8,7 +8,8 @@ import { phase } from "@/lib/status";
 import { isPractice } from "@/lib/labels";
 import { CASE_STUDY } from "@/lib/caseStudy";
 import { explorerTx } from "@/lib/config";
-import { passedOn } from "@/lib/server/passed";
+import { councilCounts, passedOn } from "@/lib/server/passed";
+import { ReadAt } from "@/components/ReadAt";
 import { PassedOn } from "@/components/PassedOn";
 
 export const revalidate = 30;
@@ -28,7 +29,7 @@ export default async function Home() {
   const done = real.filter((c) => phase(c, now) === "settled").sort((a, b) => b.lockTs - a.lockTs).slice(0, 6);
   const markets = new Map<string, MarketView | null>();
   await Promise.all([...new Set([...live, ...practice, ...done].map((c) => c.group))].map(async (g) => markets.set(g, await getMarket(g).catch(() => null))));
-  const updated = new Date(now * 1000).toISOString().slice(11, 16);
+  const council = councilCounts();
 
   return (
     <div className={`space-y-14 ${serif.variable}`}>
@@ -63,7 +64,7 @@ export default async function Home() {
       <section id="picks" aria-labelledby="picks-h" className="scroll-mt-6">
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="picks-h" className="text-2xl font-semibold tracking-tight">Upcoming picks</h2>
-          <p className="num text-xs text-muted">Updated {updated} UTC · refreshes every 30 s</p>
+          <ReadAt chainTs={now} councilAt={council.at} />
         </div>
         {live.length ? (
           <ul className="grid gap-4 md:grid-cols-2">{live.map((c) => <PickCard key={c.call} c={c} m={markets.get(c.group) ?? null} now={now} />)}</ul>
@@ -129,6 +130,9 @@ export default async function Home() {
           Passed on
         </h2>
         <p className="mb-4 mt-1 text-sm text-muted">Matches the analysts studied and chose not to pick, because a <Term k="checks">quality check</Term> failed. Shown only after kickoff. Passing costs nothing and keeps the record honest.</p>
+        <p className="mb-4 text-sm">
+          <span className="figure">{council.studied}</span> matches studied · <span className="figure">{council.published}</span> published · <span className="figure">{council.passedOn}</span> passed on, of which <span className="figure">{council.passedKickedOff}</span> have kicked off and are listed here{council.passedOn > council.passedKickedOff ? `; ${council.passedOn - council.passedKickedOff} stay hidden until kickoff` : ""}.
+        </p>
         <PassedOn items={passedOn(now * 1000)} limit={6} />
       </section>
     </div>

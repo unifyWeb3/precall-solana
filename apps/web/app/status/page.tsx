@@ -4,6 +4,7 @@ import { PM_AMM_PROGRAM_ID, PRECALL_PROGRAM_ID, USDC_MINT, explorerAccount, expl
 import { WITHDRAW_AFTER_LOCK_SECS, dur, phase } from "@/lib/status";
 import { isPractice } from "@/lib/labels";
 import { Icon } from "@/components/Icon";
+import { ReadAt } from "@/components/ReadAt";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "System status: Precall" };
@@ -17,22 +18,32 @@ export default async function Status() {
   const live = hb !== null && now - hb.at < STALE_SECS;
   const open = (calls ?? []).filter((c) => phase(c, now) !== "settled" && !c.closed);
   const deadlines: { at: number; what: string; call: string; label: string }[] = [];
+  const practice: { at: number; what: string; call: string; label: string }[] = [];
   await Promise.all(
     open.map(async (c) => {
       const m = await getMarket(c.group).catch(() => null);
       const label = isPractice(c.label) ? `${c.label}` : c.label;
+      if (isPractice(c.label)) {
+        // Practice rounds: one line each at most (their next step), so real deadlines stay on top.
+        const next = now < c.lockTs ? { at: c.lockTs, what: "Practice: unlocks close" } : m && !m.resolved && now < m.endTs ? { at: m.endTs, what: "Practice: result from the block hash" } : null;
+        if (next) practice.push({ ...next, call: c.call, label });
+        return;
+      }
       if (now < c.lockTs) deadlines.push({ at: c.lockTs, what: "Unlocks close (kickoff)", call: c.call, label });
       if (now < c.lockTs + WITHDRAW_AFTER_LOCK_SECS) deadlines.push({ at: c.lockTs + WITHDRAW_AFTER_LOCK_SECS, what: "Trading closes, then the pick is revealed", call: c.call, label });
       if (m && !m.resolved && now < m.endTs) deadlines.push({ at: m.endTs, what: "Market ends; result checked against 3 sources", call: c.call, label });
     }),
   );
   deadlines.sort((a, b) => a.at - b.at);
+  practice.sort((a, b) => a.at - b.at);
 
   return (
     <div className="max-w-3xl space-y-8">
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">System status</h1>
-        <p className="mt-2 text-muted">Everything here is read from Solana devnet at {utc(now)}.</p>
+        <div className="mt-2">
+          <ReadAt chainTs={now} />
+        </div>
       </header>
 
       <section aria-labelledby="hb-h" className={`rounded-[var(--radius-card)] border bg-surface p-5 ${live ? "border-pitch/50" : "border-loss/50"}`}>
@@ -89,7 +100,21 @@ export default async function Status() {
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-muted">No open picks, so nothing is due.</p>
+          <p className="mt-2 text-sm text-muted">No open real picks, so nothing is due.</p>
+        )}
+        {practice.length > 0 && (
+          <p className="mt-3 text-xs text-muted">
+            Practice rounds (random result, not a real match):{" "}
+            {practice.slice(0, 2).map((d, i) => (
+              <span key={d.call}>
+                {i > 0 && " · "}
+                <Link className="underline" href={`/call/${d.call}`} prefetch={false}>
+                  {d.what.replace("Practice: ", "")}
+                </Link>{" "}
+                <span className="num">{utc(d.at)}</span>
+              </span>
+            ))}
+          </p>
         )}
       </section>
 

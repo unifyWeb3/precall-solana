@@ -7,11 +7,11 @@ export const TERMS = {
   },
   stake: {
     label: "Analyst's stake",
-    def: "20 USDC the analyst locks behind every pick before kickoff. If the pick is wrong, half of it pays back the people who unlocked it.",
+    def: "20 USDC the analyst locks behind every pick before kickoff. If the pick is wrong, the analyst loses at least half of it: unlockers are paid from it first (up to 1 USDC each) and the rest goes to the forfeited-stake vault.",
   },
   unlock: {
     label: "Unlock pick",
-    def: "Pay 1 USDC before kickoff to see the pick and the reasoning. If the pick is wrong, you get your 1 USDC back plus a share of the stake.",
+    def: "Pay 1 USDC before kickoff to see the pick and the reasoning. If the pick is wrong, you get your 1 USDC back plus up to 1 USDC from the stake.",
   },
   back: {
     label: "Back this pick",
@@ -40,7 +40,9 @@ export const TERMS = {
 } as const;
 export type TermKey = keyof typeof TERMS;
 
-/** On-chain config (checked 2026-12-06 with scripts/debug/show-config.ts): half the stake goes to unlockers, each capped at 1x the unlock price. */
+/** On-chain config (read 2026-12-07 with scripts/debug/read-config.ts): on a loss at least PENALTY_BPS of the stake goes to the
+ *  forfeited-stake vault; the rest is shared among unlockers, each share capped at PAYOUT_CAP_BPS of the unlock price, and
+ *  anything left over also goes to the vault (programs/precall/src/math.rs loss_split). */
 export const PENALTY_BPS = 5000;
 export const PAYOUT_CAP_BPS = 10000;
 

@@ -1,3 +1,4 @@
+import { ReadAt } from "@/components/ReadAt";
 import Link from "next/link";
 import { listCalls, listDesks } from "@/lib/server/chain";
 import { brier, versusLine } from "@/lib/score";
@@ -7,7 +8,7 @@ import { Chip } from "@/components/Chip";
 import { Term } from "@/components/Term";
 import { LocalTime } from "@/components/Countdown";
 import { statusText } from "@/lib/status";
-import { passedOn } from "@/lib/server/passed";
+import { councilCounts, passedOn } from "@/lib/server/passed";
 import { PassedOn } from "@/components/PassedOn";
 
 export const revalidate = 30;
@@ -25,6 +26,9 @@ export default async function Analysts() {
           Two <Term k="analyst">AI analysts</Term> use the same models, evidence and <Term k="checks">quality checks</Term>. Sharp publishes only when it sees a large edge over the market; Volume accepts a smaller one, so it publishes more. Both
           are scored only on settled picks, against the market price at the moment they published.
         </p>
+        <div className="mt-2">
+          <ReadAt chainTs={now} councilAt={councilCounts().at} />
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -41,6 +45,15 @@ export default async function Analysts() {
                 {analystName(d.name)}
               </h2>
               <p className="mt-1 text-sm text-muted">{d.id === "sharp" ? "Publishes only with an edge of at least 6 points over the market." : "Publishes with an edge of at least 3 points over the market."}</p>
+              {d.id === "sharp" && mine.length === 0 && (
+                <p className="mt-2 text-sm">
+                  0 calls in week one: its quality checks are strict by design;{" "}
+                  <a className="underline" href={`#passed-${d.id}`}>
+                    see the matches it passed on
+                  </a>
+                  .
+                </p>
+              )}
 
               <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
@@ -112,7 +125,7 @@ export default async function Analysts() {
                 </ul>
               )}
 
-              <h3 className="mt-6 text-sm font-semibold">Passed on</h3>
+              <h3 id={`passed-${d.id}`} className="mt-6 text-sm font-semibold">Passed on</h3>
               <p className="mb-2 text-xs text-muted">Studied and not picked. Shown after kickoff.</p>
               <PassedOn items={passed} desk={d.id === "sharp" ? "sharp" : "volume"} limit={8} />
             </section>

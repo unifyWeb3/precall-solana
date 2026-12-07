@@ -93,6 +93,19 @@ mod tests {
         assert_eq!(loss_split(1_000_000, 10, 2, 5_000, 10_000).unwrap(), (10, 999_980));
     }
 
+    /// The live devnet config: 20 USDC stake, 1 USDC unlock, penalty 5_000 bps, cap 10_000 bps.
+    /// (share per unlocker on top of their refunded unlock, forfeited-stake vault)
+    #[test]
+    fn loss_split_live_config_n_1_2_3_10_20() {
+        const U: u64 = 1_000_000;
+        let split = |n: u32| loss_split(20 * U, U, n, 5_000, 10_000).unwrap();
+        assert_eq!(split(1), (U, 19 * U));
+        assert_eq!(split(2), (U, 18 * U)); // Lazio v Atalanta: 2 unlockers, 2 x 2 USDC out, 18 to the vault
+        assert_eq!(split(3), (U, 17 * U));
+        assert_eq!(split(10), (U, 10 * U));
+        assert_eq!(split(20), (U / 2, 10 * U)); // past 10 unlockers the 50% floor binds
+    }
+
     #[test]
     fn commitment_binds_every_field() {
         let call = Pubkey::new_from_array([1; 32]);

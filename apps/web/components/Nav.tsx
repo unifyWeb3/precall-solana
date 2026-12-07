@@ -6,6 +6,7 @@ const NAV = [
   ["/", "Picks"],
   ["/analysts", "Analysts"],
   ["/my-calls", "My calls"],
+  ["/proof", "Proof"],
   ["/traction", "Traction"],
   ["/about", "About"],
 ] as const;

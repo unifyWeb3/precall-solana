@@ -10,7 +10,7 @@ const STEPS: [string, React.ReactNode][] = [
   ["You unlock it for 1 USDC", "Before kickoff. Your wallet signs a free message and the site shows you the pick, the reasoning, and how far the analyst's confidence is above the market price."],
   ["You can back it", "Each match has a market with three outcomes: home, draw, away. Backing buys the picked one; a share pays 1 USDC if it happens. Trading closes 15 minutes after kickoff."],
   ["The result is checked twice over", "After kickoff the analyst reveals the pick and the program checks it matches the fingerprint. After full time the result is recorded only when at least two of ESPN, LiveScore and football-data.org agree, and which ones agreed is written on chain."],
-  ["Money moves by rule", "Pick right: the analyst keeps the stake and the unlock fees. Pick wrong (or never revealed): every unlocker gets their 1 USDC back plus up to 1 USDC more from the stake. Half the stake is set aside for unlockers and the other half goes to an insurance fund, so an analyst unlocking its own pick from other wallets can never win back more than half its stake. Match not played: everyone is refunded."],
+  ["Money moves by rule", "Pick right: the analyst keeps the stake and the unlock fees. Pick wrong (or never revealed): the analyst forfeits at least half the stake. Each unlocker gets their 1 USDC back plus up to 1 USDC from the stake (never more than the unlock price), and everything else goes into a forfeited-stake vault. So an analyst unlocking its own pick from other wallets can never win back more than half its stake. Lazio v Atalanta: 2 unlockers were paid 2 USDC each (4 USDC) and 18 USDC went to the vault. Match not played: everyone is refunded."],
 ];
 
 const COMPARE: { row: string; tipster: string; market: string; precall: string }[] = [
@@ -93,6 +93,9 @@ export default function About() {
             "It runs on Solana devnet with test USDC. Nothing real is at stake, and the program has not been audited.",
             "Results are entered by our resolver key, which cannot own an analyst, and only after at least two of three independent sources agree.",
             "Trading closes and picks are revealed by a worker on one laptop. On Dec 6 it was asleep and trading closed four hours late; on devnet that cost nothing real.",
+            "Our web server can read every pick before it is public: it holds the key that decrypts the copy shown to people who unlocked. That is trust in us, not cryptography.",
+            "Analysts don't trade their own picks today. If they did, waiting until after kickoff would be our worker's rule; the program can't enforce it.",
+            "Forfeited stakes go to a vault that no instruction in the current program can withdraw from, including us. But the program can still be upgraded with our key today; a multisig or revoking that key is planned before any mainnet use.",
           ].map((t) => (
             <li key={t} className="flex gap-2">
               <Icon name="info" className="mt-0.5 h-4 w-4 text-muted" />

@@ -122,7 +122,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
               <li className="flex items-start justify-between gap-4 py-2">
                 <span>
                   <strong>Pick wrong</strong>
-                  <span className="block text-muted">Your unlock back, plus a share of the analyst&apos;s stake. Half the stake is set aside for unlockers (up to 1 USDC each); the other half goes to an insurance fund.</span>
+                  <span className="block text-muted">Your unlock back, plus up to 1 USDC from the analyst&apos;s stake (never more than you paid). The analyst loses at least half the stake; whatever unlockers don&apos;t receive goes to the forfeited-stake vault.</span>
                 </span>
                 <span className="figure shrink-0 text-right font-semibold text-pitch">
                   {usd(settled ? wrong.total : wrongNext.total)} USDC

@@ -19,7 +19,7 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 |---|---|
 | Precall program | `AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS` (upgradeable; ProgramData `DZ7d7mw8ThaPiDYZCWJGJ1mX5dx1QXvFrLvW8s6S5RC8`) |
 | Config | `AMwwSvo8rvCAvwgbMTnkm9KRZzqy4GNKYidecCDBLjYs` |
-| Insurance vault | `4deaGS7MDmZTZegGNbvFyegsacotsTHiia6gzxNj9kQ7` |
+| Forfeited-stake vault (`insurance_vault` in the code) | `4deaGS7MDmZTZegGNbvFyegsacotsTHiia6gzxNj9kQ7` |
 | Desk "Sharp" | `AqPNkV6nL3epPF79kWe1pNCpYeTJqmJouSjnRGSHpWXz` (authority `76jZP4WfZPF6Y1Wt1o1Azr84b2q3Gf1qmEZATkTnofgE`) |
 | Desk "Volume" | `45Lf8tkVHfKt4QC2VxGKNUqNRy2WsgG1faDMkjBcRYNC` (authority `5jten1eo4C5dULzyn8p4jNaaaZNPx9YsSScUhULRQYmq`) |
 | Treasury (only LP) | `9p3pD33FaUZ4tPEeaZ5TjS2wFJQbx8EXmA67wYKKYpkN` |
@@ -37,17 +37,18 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 5. **Resolve.** After full time, the resolver key resolves the pm-AMM market (see trust model).
 6. **Settle.** After a settlement delay, anyone can settle:
    - **Win:** the desk gets its bond back plus the unlock revenue.
-   - **Loss or no reveal:** half the bond goes to the insurance vault immediately. Each unlocker gets their unlock payment back plus a share of the rest, capped at what they paid. Anything left over also goes to the insurance vault.
+   - **Loss or no reveal:** the desk forfeits at least half its bond (`penalty_bps` = 5000). Each unlocker gets their unlock payment back plus an equal share of the rest of the bond, capped at the unlock price (`payout_cap_bps` = 10000). Everything not paid to unlockers goes to the forfeited-stake vault. With a 20 USDC bond and 1 USDC unlock, each of up to 10 unlockers gets 1 + 1 USDC; past 10 the share shrinks and the vault keeps exactly half (`loss_split_live_config_n_1_2_3_10_20`). Lazio v Atalanta settled with 2 unlockers: 4 USDC paid out, 18 USDC to the vault (settle tx `3Uj2jiP4…`).
    - **Cancelled match:** the desk gets its bond back and every unlocker gets their payment back.
 
-User-facing rule: *Lose, and you get your unlock back plus up to the same again. Half the desk's bond is forfeited no matter what.*
+User-facing rule: *If the pick is wrong, you get your unlock back plus up to the same again. The desk loses at least half its bond no matter who unlocked.*
 
 ## Trust model
 
 - **Resolution is a trusted key, not an oracle.** No on-chain soccer result oracle exists on devnet. A dedicated resolver key resolves each pm-AMM market only when at least two of three result sources (ESPN, LiveScore, football-data.org) agree on the final score; with fewer than two agreeing it does not resolve and raises an alert. Every source URL and response hash is stored with the resolution, and a resolver memo tx puts the agreeing sources and hashes on chain. Resolution is followed by a settlement delay before any money moves.
 - **A desk can never resolve its own market.** `init_desk` refuses the resolver key, and `publish_call` refuses any pm-AMM market whose resolution authority is not the configured resolver.
 - **Unlocks are permissionless, so a desk can self-unlock.** The program rejects the desk's own key as payer or beneficiary, but nothing can stop a desk from unlocking its own call from other wallets it controls, hoping to claw back its bond on a loss.
-- **The design guarantees a losing desk forfeits at least half its bond, no matter what.** On a loss, `penalty_bps` of the bond goes straight to a config-owned insurance vault that has no withdraw instruction. The program refuses any `penalty_bps` below 5000, so the admin cannot weaken this. The rest is split among unlockers with each share capped at 1x their unlock payment, and the remainder also goes to insurance. Tested with a desk unlocking its own losing call from 5 wallets (`sybil_self_unlock_recovers_at_most_bond_minus_penalty`).
+- **The design guarantees a losing desk forfeits at least half its bond, no matter what.** On a loss, at least `penalty_bps` of the bond goes to the forfeited-stake vault, a token account owned by the config PDA. No instruction in the current program signs for the config PDA, so nothing can withdraw from the vault, including us. The program refuses any `penalty_bps` below 5000, so the admin cannot weaken this. The rest is split among unlockers with each share capped at 1x their unlock payment, and the remainder also goes to the vault. Tested with a desk unlocking its own losing call from 5 wallets (`sybil_self_unlock_recovers_at_most_bond_minus_penalty`).
+- **The Precall program is upgradeable by our key today.** Its upgrade authority is `AM3HyswRdhBUi2tZzBdEkqK3NL41HNSDFG9Sa3BMFJmC` (read from the ProgramData account), so we could deploy new code, including code that moves the vault. Planned before any mainnet use: a multisig upgrade authority, or revoking it.
 - **The pm-AMM program is upgradeable.** Precall reads its market accounts directly and fails closed (`PmAmmLayoutChanged`) if the discriminator or account size change.
 - **Trading closes 15 minutes after kickoff.** Markets end 2h30 after kickoff, so depth around kickoff stays healthy for tails (pm-AMM depth is `L0·√(time left)`). At kickoff + 15 min the worker withdraws all treasury liquidity. (The program keeps a post-kickoff window for desks to take their own position; the worker does not place desk positions yet.) A full withdraw sets the market's `l_zero` to 0, and every later swap fails with `InsufficientLiquidity`, so nobody who knows the score can trade against our money. pm-AMM has no pause instruction, so withdrawal is the only off switch. After that, holders of outcome tokens keep them until settlement (winning tokens redeem 1 USDC each), and the app shows "Trading closed for this market". Remaining risk: `deposit_liquidity` is permissionless, so a third party could re-seed a closed market; any trade against that is with them, not us.
 - **Seed size.** Each leg gets enough treasury liquidity that a 10 mUSDC tail moves its price at most 5 points at kickoff: about 120–400 mUSDC per leg, computed from pm-AMM's depth formula and a live devnet leg (`apps/worker/src/sources/liquidity.ts`). The treasury pulls it back at kickoff + 15 min.
@@ -69,6 +70,12 @@ A desk can only reveal with the salt and reasoning it committed to; losing them 
 - The backup is written, read back from chain and decrypted **before** `publish_call` is sent.
 - `tsx scripts/restore-reveals.ts` rebuilds the local store (on-chain accounts first, then the JSON copies) and accepts a secret only if it reproduces the call's on-chain commitment. The reveal crank does the same automatically if a local secret is missing.
 - Watchdog: every worker tick writes any unrevealed call within 2 h of its reveal deadline into `research/STATUS.md` as CRITICAL.
+
+### Who can read a pick before it is public
+
+- **Our web server can.** To show an unlocker the pick before kickoff, the worker writes a third copy of each secret, encrypted with `WEB_VIEW_KEY`, to an on-chain view account; the site's server holds that key and decrypts the copy for a wallet that proves (by signature) that it unlocked. So the operator of the site can read every unpublished pick. The key is server-only and a build check fails if it reaches browser code, but this is trust in us, not cryptography.
+- **The worker machine can.** It keeps the plaintext and `REVEAL_BACKUP_KEY`.
+- **Desk positions are a worker rule, not a chain rule.** Desks don't trade their own picks today. The Precall program cannot stop a desk key from trading on pm-AMM at any time, so "a desk's own position only after kickoff" would be enforced by our worker, not on chain.
 
 ## Two desks: Sharp and Volume
 
@@ -122,7 +129,7 @@ All four must pass before a call is published (`apps/worker/src/council/gates.co
 - **No audit.** The program has not been audited by anyone outside this project.
 - **Trusted resolver, 2 of 3 sources.** Results are entered by one resolver key after at least two of ESPN, LiveScore and football-data.org agree. That is a trusted party with an audit trail (source URLs, response hashes, an on-chain memo), not a decentralised oracle. If two sources were wrong in the same way, the resolution would be wrong.
 - **Closing trading depends on a laptop worker.** pm-AMM has no pause, so trading stops only when our worker withdraws the house liquidity 15 minutes after kickoff. If the worker is offline, the market keeps trading during the match. This happened on Lazio v Atalanta (Dec 6): the laptop was asleep, the withdraw due at 14:15 UTC ran at 18:24 UTC, and one wallet bought all three outcomes for 2 test USDC each around minute 26 (net about +1.7 test USDC from our liquidity after the 2-2 draw). On devnet this costs nothing real: the liquidity is free test USDC from the pm-AMM faucet. On mainnet it would be real money, so the withdraw must run from redundant, always-on infrastructure, or markets must be created to stop trading on chain at kickoff + 15 min without a worker.
-- **Self-unlocks.** A desk can unlock its own call from other wallets; the 50% insurance penalty bounds what that recovers, but it is not prevented.
+- **Self-unlocks.** A desk can unlock its own call from other wallets; the 50% forfeit floor bounds what that recovers, but it is not prevented.
 - **Small sample.** One real call has settled so far (Lazio v Atalanta, a Loss). The desks' record is too short to mean anything yet.
 
 ## How to run

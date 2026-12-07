@@ -20,12 +20,16 @@ export function category(failures) {
 }
 
 const byEvent = new Map();
+const studied = new Map(); // eventId -> { kickoff, published } across every real run
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^publish-.*\.json$/.test(f)).sort() : [];
 for (const file of files) {
   const run = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
   if (run.dryRun) continue;
   for (const r of run.reports ?? []) {
     const fx = r.fixture;
+    const seen = studied.get(fx.eventId) ?? { kickoff: fx.kickoff, published: false };
+    seen.published ||= r.decisions.some((d) => d.signature);
+    studied.set(fx.eventId, seen);
     if (Date.parse(fx.kickoff) > now) continue; // never before kickoff
     if (r.decisions.some((d) => d.signature)) continue; // got a call
     const desks = Object.fromEntries(r.decisions.map((d) => [d.desk, category(d.plannedPass ? d.finalFailures ?? [] : d.plannedFailures)]));
@@ -33,5 +37,12 @@ for (const file of files) {
   }
 }
 const passed = [...byEvent.values()].sort((a, b) => b.kickoff.localeCompare(a.kickoff));
-fs.writeFileSync(out, JSON.stringify({ at: new Date(now).toISOString(), passed }) + "\n");
-console.log(`passed on: ${passed.length} fixtures (kicked off, no call)`);
+const all = [...studied.values()];
+const counts = {
+  studied: all.length,
+  published: all.filter((e) => e.published).length,
+  passedOn: all.filter((e) => !e.published).length,
+  passedKickedOff: passed.length, // the listed subset
+};
+fs.writeFileSync(out, JSON.stringify({ at: new Date(now).toISOString(), counts, passed }) + "\n");
+console.log(`passed on: ${counts.studied} studied, ${counts.published} published, ${counts.passedOn} passed on (${passed.length} kicked off and listed)`);
