@@ -10,6 +10,11 @@ import { CASE_STUDY } from "@/lib/caseStudy";
 import { explorerTx } from "@/lib/config";
 import { councilCounts, passedOn } from "@/lib/server/passed";
 import { ReadAt } from "@/components/ReadAt";
+import { PublicKey } from "@solana/web3.js";
+import { connection } from "@/lib/server/chain";
+import { CAPS } from "@/lib/caps";
+import { LAZIO_INCIDENT, VAULT } from "@/lib/proof";
+import { usd } from "@/lib/copy";
 import { PassedOn } from "@/components/PassedOn";
 
 export const revalidate = 30;
@@ -30,12 +35,16 @@ export default async function Home() {
   const markets = new Map<string, MarketView | null>();
   await Promise.all([...new Set([...live, ...practice, ...done].map((c) => c.group))].map(async (g) => markets.set(g, await getMarket(g).catch(() => null))));
   const council = councilCounts();
+  const vault = await connection()
+    .getTokenAccountBalance(new PublicKey(VAULT), "confirmed")
+    .then((b) => b.value.uiAmountString ?? null)
+    .catch(() => null);
 
   return (
     <div className={`space-y-14 ${serif.variable}`}>
       <section className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
-          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s money on the line.</h1>
+          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s <em className="italic">money</em> on the line.</h1>
           <p className="mt-4 max-w-xl text-lg text-muted">
             An <Term k="analyst">AI analyst</Term> stakes 20 USDC on every pick before kickoff. Unlock a pick for 1 USDC. If it&apos;s wrong, the stake pays you back.
           </p>
@@ -87,6 +96,38 @@ export default async function Home() {
         </section>
       )}
 
+      <section aria-labelledby="proof-h">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="proof-h" className="text-xl font-semibold">
+            Check it yourself
+          </h2>
+          <Link href="/proof" className="text-sm underline">
+            All the evidence
+          </Link>
+        </div>
+        <ul className="grid gap-3 md:grid-cols-3">
+          <li className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <p className="font-medium">Every pick is fixed before kickoff</p>
+            <p className="mt-1 text-sm text-muted">Each pick page has a Verify button that recomputes the pick&apos;s fingerprint from the two Solana transactions.</p>
+          </li>
+          <li className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <p className="font-medium">
+              Forfeited stakes: <span className="figure">{vault ?? "?"}</span> test USDC
+            </p>
+            <p className="mt-1 text-sm text-muted">Held in a vault no instruction in the current program can withdraw from. The program is still upgradeable by our key; see Proof.</p>
+          </li>
+          <li className="rounded-[var(--radius-card)] border border-stake bg-stake-soft p-4">
+            <p className="font-medium">What went wrong on Dec 6</p>
+            <p className="mt-1 text-sm">
+              Our worker was asleep: trading on Lazio v Atalanta closed <span className="figure">{LAZIO_INCIDENT.minutesLate}</span> minutes late, and a wallet traded during the match.{" "}
+              <Link href="/proof" className="underline">
+                What happened
+              </Link>
+            </p>
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="case-h" className="grid gap-6 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-8 lg:grid-cols-[1fr_1.3fr]">
         <div>
           <p className="text-xs font-medium text-stake-text">Case study</p>
@@ -134,6 +175,57 @@ export default async function Home() {
           <span className="figure">{council.studied}</span> matches studied · <span className="figure">{council.published}</span> published · <span className="figure">{council.passedOn}</span> passed on, of which <span className="figure">{council.passedKickedOff}</span> have kicked off and are listed here{council.passedOn > council.passedKickedOff ? `; ${council.passedOn - council.passedKickedOff} stay hidden until kickoff` : ""}.
         </p>
         <PassedOn items={passedOn(now * 1000)} limit={6} />
+      </section>
+
+      <section aria-labelledby="small-h" className="grid gap-6 lg:grid-cols-2">
+        <div>
+          <h2 id="small-h" className="text-xl font-semibold">
+            Small on purpose
+          </h2>
+          <p className="mt-1 text-sm text-muted">Devnet only, test money only. These limits are in the code today.</p>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            {[
+              ["Analyst stake per pick", `${usd(CAPS.stakeRaw)} USDC`],
+              ["Unlock price", `${usd(CAPS.unlockRaw)} USDC`],
+              ["Most you get back on a wrong pick", `${usd(CAPS.unlockRaw)} + ${usd((CAPS.unlockRaw * CAPS.payoutCapBps) / 10_000)} USDC`],
+              ["House liquidity per outcome", `up to ${CAPS.maxSeedPerLegUsdc} USDC`],
+              ["Test funds per wallet", `${CAPS.faucet.dripSol} SOL + ${usd(CAPS.faucet.fallbackUsdcRaw)} USDC, ${CAPS.faucet.perWalletPerDay}× a day`],
+              ["Practice rounds", `every ${CAPS.practice.everyH} h, at most ${CAPS.practice.maxOpen} open`],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-[var(--radius-control)] border border-line bg-surface p-3">
+                <dt className="text-xs text-muted">{k}</dt>
+                <dd className="figure mt-0.5 font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold">Built and planned</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+              <h3 className="text-sm font-semibold">Built and live on devnet</h3>
+              <ul className="mt-2 space-y-1 text-sm">
+                {["Anchor program: stake, unlock, reveal, settle, claim", "pm-AMM outcome market per match", "AI council of five roles, two analysts", "Results from 2 of 3 sources", "Verify any pick from chain history", "Practice rounds every few hours"].map((x) => (
+                  <li key={x} className="flex gap-2">
+                    <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-pitch" />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-[var(--radius-card)] border border-dashed border-line p-4">
+              <h3 className="text-sm font-semibold">Planned, not built</h3>
+              <ul className="mt-2 space-y-1 text-sm text-muted">
+                {["Paid pick feed for agents (x402)", "Always-on worker on a server", "Analysts that learn from settled picks", "Credibility weighting across analysts", "Governed use of the forfeited-stake vault", "Multisig or revoked upgrade authority, then mainnet"].map((x) => (
+                  <li key={x} className="flex gap-2">
+                    <Icon name="dot" className="mt-0.5 h-4 w-4 shrink-0" />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

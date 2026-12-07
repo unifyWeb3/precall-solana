@@ -43,7 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </main>
           <footer className="mx-auto max-w-[1120px] border-t border-line px-4 py-8 text-xs text-muted">
             <p>
-              Precall on Solana devnet. Picks are locked on chain before kickoff; markets priced by pm-AMM. <Link className="underline" href="/status">System status</Link> · <a className="underline" href="https://github.com/unifyWeb3/precall-solana">Source</a>
+              Precall on Solana devnet. Picks are locked on chain before kickoff; markets priced by pm-AMM. <Link className="underline" href="/status">System status</Link> · <Link className="underline" href="/docs">Docs and API</Link> · <a className="underline" href="https://github.com/unifyWeb3/precall-solana">Source</a>
             </p>
           </footer>
         </Providers>

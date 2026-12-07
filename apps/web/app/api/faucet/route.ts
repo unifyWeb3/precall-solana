@@ -18,21 +18,23 @@ import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstru
 import { connection } from "@/lib/server/chain";
 import { USDC_MINT } from "@/lib/config";
 
+import { CAPS } from "@/lib/caps";
+
 export const dynamic = "force-dynamic";
 // One full run (unlock + back + claim) measured on fresh wallets 2026-12-07: 0.00214 SOL spent + a claim
 // fee + the 0.00089 SOL a wallet must keep to stay rent-exempt = 0.00304; +30% margin = 0.00395.
 // A wallet funded with exactly 0.004 completed unlock and back (fresh-run-3, OPS_LOG).
-const DRIP_SOL = 0.004;
+const DRIP_SOL = CAPS.faucet.dripSol;
 const DRIP = Math.round(DRIP_SOL * LAMPORTS_PER_SOL);
 const MIN_HAVE = DRIP;
-const PER_WALLET_PER_DAY = 1;
-const PER_IP_PER_DAY = 2;
-const GLOBAL_PER_DAY = 60; // 60 x DRIP = 0.24 SOL <= faucet balance (0.48); never above what it holds
+const PER_WALLET_PER_DAY = CAPS.faucet.perWalletPerDay;
+const PER_IP_PER_DAY = CAPS.faucet.perIpPerDay;
+const GLOBAL_PER_DAY = CAPS.faucet.globalPerDay; // 60 x DRIP = 0.24 SOL <= faucet balance (0.48); never above what it holds
 const DAY = 24 * 3600;
 // Fallback when the public pm-AMM faucet refuses (it has a shared daily cap): 25 test USDC from the
 // site faucet wallet (1 unlock + several backs), same per-wallet / per-IP / daily limits, its own memo.
 // The worker refills the wallet's test USDC from the treasury.
-const FALLBACK_USDC = 25_000_000n;
+const FALLBACK_USDC = BigInt(CAPS.faucet.fallbackUsdcRaw);
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 const burst = new Map<string, number>(); // per instance: one request per IP every 20 s
 
