@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCall, getClosingPrices, getMarket, getPracticeRound, getResultMemo } from "@/lib/server/chain";
 import { PracticeRule } from "@/components/PracticeRule";
+import { VerifyCall } from "@/components/VerifyCall";
 import { CallActions } from "@/components/CallActions";
 import { WalletReady } from "@/components/Providers";
 import { Chip } from "@/components/Chip";
@@ -175,6 +176,9 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
                   </a>
                   . {c.revealed ? "It was revealed after kickoff and the program checked it against the fingerprint before accepting it." : "It is revealed after kickoff; the program rejects any reveal that doesn't match."}
                 </p>
+                <div className="mt-2">
+                  <VerifyCall call={c.call} />
+                </div>
               </div>
               {practice ? (
                 <div>
