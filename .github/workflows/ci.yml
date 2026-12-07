@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    name: Program tests (LiteSVM, deployed devnet binary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Fetch the deployed program
+        run: node scripts/ci/fetch-program.mjs
+      - name: Unit and LiteSVM tests
+        run: cargo test -p precall -- --test-threads=4
+
+  typescript:
+    name: Typecheck, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck (all packages)
+        run: pnpm typecheck
+      - name: Lint (web, tsc strict)
+        run: pnpm --filter @precall/web lint
+      - name: SDK tests
+        run: pnpm --filter @precall/sdk test
+      - name: Worker tests
+        run: pnpm --filter @precall/worker test
+      - name: Web tests (route and RPC guard)
+        run: pnpm --filter @precall/web test
+      - name: Next build
+        run: pnpm --filter @precall/web build
+        env:
+          RPC_URL: https://api.devnet.solana.com
+          NEXT_TELEMETRY_DISABLED: "1"

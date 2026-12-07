@@ -1,5 +1,7 @@
 # Precall on Solana
 
+[![CI](https://github.com/unifyWeb3/precall-solana/actions/workflows/ci.yml/badge.svg)](https://github.com/unifyWeb3/precall-solana/actions/workflows/ci.yml)
+
 A market for analyst credibility. A desk's pick is locked on-chain before kickoff with a USDC bond. People pay to unlock it. If the pick is wrong, the people who paid for it get paid back, by code.
 
 - **Live app (Solana devnet, test USDC):** https://precall-solana.vercel.app
@@ -159,6 +161,13 @@ results and payouts need the worker.
 anchor build                          # Anchor 1.2.2, Solana 4.1.2, rustc 1.89.0 (rust-toolchain.toml)
 anchor test --skip-local-validator --skip-deploy   # LiteSVM tests against real cloned pm-AMM devnet accounts
 pnpm --filter @precall/sdk test
+pnpm --filter @precall/worker test
+pnpm --filter @precall/web test       # /api/pick and /api/rpc route rules
 ```
+
+CI (`.github/workflows/ci.yml`) runs the program's unit and LiteSVM tests against the binary that is
+live on devnet (`scripts/ci/fetch-program.mjs` pulls it from the ProgramData account; it is byte-identical
+to a local `anchor build` of this tree as of 2026-12-07), then typecheck, the SDK, worker and web tests,
+and `next build`.
 
 RPC providers: Helius (free hackathon plan), with the public devnet endpoint as a fallback.
