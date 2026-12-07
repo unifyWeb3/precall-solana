@@ -55,6 +55,8 @@ export const HOUSE_WALLETS = new Set([
   "9M5Ns46uqXxRRoqa6RTSXs4jJt9UKsw2aanRjax9fdiK", // web-smoke-c
   "AxAzJqD3rc261a51pWEy1muxwGCgMWvdjrGSdjEVcNP2", // web-smoke-d
   "HvETxb28ZudADuiTJSGAsqqRQASUu92GR987gqnuG2sp", // fresh-run-1 (scripts/debug/fresh-wallet-run.ts, 2026-12-06)
+  "4eNDtvBHo5pxdsYHbxcfMEPCEESVtXrEFdiznpGT6ou9", // fresh-run-2 (SOL cost per run, 2026-12-07)
+  "BBzFBZo5T3n2JpB7V8YvUPf9XMnDQo84gBkjg3sGPR6F", // fresh-run-3 (0.004 SOL drip check, practice round 1, 2026-12-07)
 ]);
 /** Signs only the worker's public heartbeat memo (every 10 min). Before 2026-12-06 21:10Z the relayer signed it. */
 export const HEARTBEAT_KEY = new PublicKey("BkaejkGmXahTfhEVkUuiqEkNBgZwtrgRqAZVsFPAjgs6");

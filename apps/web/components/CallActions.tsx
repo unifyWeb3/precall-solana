@@ -17,6 +17,7 @@ import { WalletButton } from "./WalletButton";
 import { useTestFunds } from "./TestFunds";
 import { useToast } from "./Toast";
 import { Icon } from "./Icon";
+import { DevnetGuide } from "./DevnetGuide";
 import { LocalTime } from "./Countdown";
 import { isPractice } from "@/lib/labels";
 import { Term } from "./Term";
@@ -235,6 +236,7 @@ export function CallActions({ c, legs, prices, marketResolved, winningLeg, marke
             <div className="[&_button]:w-full [&>div]:w-full">
               <WalletButton />
             </div>
+            <DevnetGuide />
           </>
         )}
 

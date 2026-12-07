@@ -95,15 +95,18 @@ for (const w of [...activity.values()].sort((a, b) => a.first - b.first)) rows.p
 const pulled = new Date().toISOString();
 const all = classify(activity, lists);
 const real = classify(activity, lists, "real");
+const practice = classify(activity, lists, "practice");
 if (process.argv.includes("--json")) {
-  console.log(JSON.stringify({ pulled, markets, rows, real, all }, null, 2));
+  console.log(JSON.stringify({ pulled, markets, rows, real, practice, all }, null, 2));
   process.exit(0);
 }
 console.log(`Traction report, pulled ${pulled} from ${redact(conn.rpcEndpoint).replace(/\?.*/, "")} (devnet)`);
 console.log(`Markets scanned: ${markets.length} (${markets.filter((m) => m.kind === "real").length} real, ${markets.filter((m) => m.kind === "practice").length} practice/rehearsal)\n`);
-for (const [name, b] of [["Confirmed outside (headline)", real.outside], ["Unconfirmed (not counted)", real.unknown], ["Own test activity", all.own]] as const)
+console.log(`HEADLINE confirmed outside wallets that unlocked or traded (any market): ${all.outside.active.length} = ${real.outside.active.length} on real matches, ${practice.outside.active.length} on practice rounds (a wallet can be in both)`);
+console.log(`  confirmed outside, faucet only (not counted): ${all.outside.faucetOnly.length}\n`);
+for (const [name, b] of [["Confirmed outside, real matches", real.outside], ["Unconfirmed, real matches (not counted)", real.unknown], ["Unconfirmed, practice (not counted)", practice.unknown], ["Own test activity", all.own]] as const)
   console.log(`${name}: ${b.active.length} wallets that unlocked or traded (${b.unlocks} unlocks, ${b.trades} trades, ${b.volumeUsdc.toFixed(2)} mUSDC volume, ${b.feesUsdc.toFixed(2)} mUSDC fees); ${b.faucetOnly.length} faucet-only wallets`);
-console.log("(outside/unconfirmed lines: real matches only; own line: everything)\n");
+console.log("(own line: everything)\n");
 for (const r of rows) {
   if (r.status === "own" && !process.argv.includes("--own")) continue;
   console.log(`${r.wallet}\n  ${r.reason}\n  first ${day(r.first)}  last ${day(r.last)}`);

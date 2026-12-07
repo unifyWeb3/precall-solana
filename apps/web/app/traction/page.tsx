@@ -71,14 +71,33 @@ export default async function Traction() {
         </p>
       </header>
 
+      <section className="rounded-[var(--radius-card)] border-2 border-pitch bg-surface p-5">
+        <h2 className="text-lg font-semibold">Confirmed outside wallets</h2>
+        <p className="text-sm text-muted">Counted. Any market: real matches and practice rounds. Each wallet counted once.</p>
+        <p className="mt-3">
+          <span className="figure text-4xl font-semibold">{t.any.outside.active.length}</span> <span className="text-sm text-muted">wallet{t.any.outside.active.length === 1 ? "" : "s"} that unlocked or traded</span>
+        </p>
+        <p className="mt-1 text-sm">
+          <span className="figure">{t.real.outside.active.length}</span> on real matches, <span className="figure">{t.practice.outside.active.length}</span> on practice rounds
+          <span className="text-xs text-muted"> (a wallet can be in both)</span>
+        </p>
+        <p className="mt-3 text-xs">
+          Wallets: <Wallets ws={t.any.outside.active} />
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          Took test funds only, no unlock or trade (not counted): <span className="figure">{t.any.outside.faucetOnly.length}</span> <Wallets ws={t.any.outside.faucetOnly} />
+        </p>
+      </section>
+
       <h2 className="pt-2 text-sm font-medium text-muted">
         Real matches · {t.calls.real} pick{t.calls.real === 1 ? "" : "s"} published, {t.calls.settled} settled
       </h2>
-      <Line headline title="Confirmed outside wallets" note="Counted. Real matches only." b={t.real.outside} />
+      <Line title="Confirmed outside wallets on real matches" note="Part of the headline above." b={t.real.outside} faucet={false} />
       <Line title="Unconfirmed wallets (not counted)" note="Not ours as far as we know, but not confirmed. Real matches only." b={t.real.unknown} />
 
-      <h2 className="pt-4 text-sm font-medium text-muted">Practice pick · not a real match, never counted</h2>
-      <Line title="Other wallets on the practice pick" note="Wallets that are not ours (confirmed or not) trying the flow on the test market." b={{ ...t.practice.unknown, active: [...t.practice.outside.active, ...t.practice.unknown.active], unlocks: t.practice.outside.unlocks + t.practice.unknown.unlocks, trades: t.practice.outside.trades + t.practice.unknown.trades, volumeUsdc: t.practice.outside.volumeUsdc + t.practice.unknown.volumeUsdc, feesUsdc: t.practice.outside.feesUsdc + t.practice.unknown.feesUsdc }} faucet={false} />
+      <h2 className="pt-4 text-sm font-medium text-muted">Practice rounds · random result, not a real match</h2>
+      <Line title="Confirmed outside wallets on practice rounds" note="Part of the headline above. Practice rounds and the practice pick." b={t.practice.outside} faucet={false} />
+      <Line title="Unconfirmed wallets on practice rounds (not counted)" note="Not ours as far as we know, but not confirmed." b={t.practice.unknown} faucet={false} />
 
       <h2 className="pt-4 text-sm font-medium text-muted">Ours · never counted</h2>
       <Line title="Our own test activity" note="Our wallets (analysts, treasury, demo and test wallets) on real, practice and rehearsal markets." b={t.own} />

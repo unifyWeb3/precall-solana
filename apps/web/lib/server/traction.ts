@@ -9,6 +9,8 @@ export interface Traction {
   pulledAt: number;
   listsFrom: string;
   real: { outside: Bucket; unknown: Bucket };
+  /** Headline: any market (real matches + practice), each wallet once. */
+  any: { outside: Bucket; unknown: Bucket };
   own: Bucket;
   /** Practice pick (test market) activity by wallets that are not ours: shown separately, never counted. */
   practice: { outside: Bucket; unknown: Bucket };
@@ -31,5 +33,5 @@ export async function traction(): Promise<Traction> {
   const all = classify(activity, lists);
   const practice = classify(activity, lists, "practice");
   const realCalls = calls.filter((c) => !/^REHEARSAL|TEST MARKET|^Practice/i.test(c.label));
-  return { pulledAt: Math.floor(Date.now() / 1000), listsFrom: snapshot.source, real: { outside: real.outside, unknown: real.unknown }, own: all.own, practice: { outside: practice.outside, unknown: practice.unknown }, calls: { real: realCalls.length, settled: realCalls.filter((c) => c.result !== "none").length } };
+  return { pulledAt: Math.floor(Date.now() / 1000), listsFrom: snapshot.source, real: { outside: real.outside, unknown: real.unknown }, any: { outside: all.outside, unknown: all.unknown }, own: all.own, practice: { outside: practice.outside, unknown: practice.unknown }, calls: { real: realCalls.length, settled: realCalls.filter((c) => c.result !== "none").length } };
 }
