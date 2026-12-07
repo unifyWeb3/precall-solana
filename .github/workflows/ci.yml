@@ -41,6 +41,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Generate build-time data (evidence/council -> passed-on lists)
+        working-directory: apps/web
+        run: node scripts/gen-wallet-lists.mjs && node scripts/gen-passed.mjs
       - name: Typecheck (all packages)
         run: pnpm typecheck
       - name: Lint (web, tsc strict)
