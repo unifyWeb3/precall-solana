@@ -1,0 +1,1721 @@
+{
+ "ranAt": "2026-12-06T03:28:49.811Z",
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "published": {
+  "Sharp": 0,
+  "Volume": 1
+ },
+ "usage": {
+  "calls": 83,
+  "prompt": 118227,
+  "completion": 130385,
+  "cached": 0
+ },
+ "roleStats": {
+  "tactical": {
+   "calls": 16,
+   "ok": 16,
+   "firstTryValid": 16,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "stats": {
+   "calls": 16,
+   "ok": 16,
+   "firstTryValid": 15,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "squad": {
+   "calls": 16,
+   "ok": 16,
+   "firstTryValid": 16,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "context": {
+   "calls": 16,
+   "ok": 16,
+   "firstTryValid": 16,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "skeptic": {
+   "calls": 16,
+   "ok": 15,
+   "firstTryValid": 14,
+   "transientRetries": 0,
+   "failed": [
+    "401882785: parse: no JSON object in response"
+   ]
+  }
+ },
+ "reports": [
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T11:30Z",
+    "league": "ita.1",
+    "eventId": "401875017",
+    "home": "Genoa",
+    "away": "Torino"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1068,
+       "completionTokens": 864
+      },
+      "firstTryValid": true,
+      "ms": 17518,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1078,
+       "completionTokens": 1792
+      },
+      "firstTryValid": true,
+      "ms": 42446,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1071,
+       "completionTokens": 1667
+      },
+      "firstTryValid": true,
+      "ms": 40341,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1066,
+       "completionTokens": 1982
+      },
+      "firstTryValid": true,
+      "ms": 39698,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1638,
+       "completionTokens": 2148
+      },
+      "firstTryValid": true,
+      "ms": 38395,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge 1.7 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge 1.7 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T13:00Z",
+    "league": "esp.1",
+    "eventId": "401882781",
+    "home": "Osasuna",
+    "away": "Elche"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1454,
+       "completionTokens": 1274
+      },
+      "firstTryValid": true,
+      "ms": 22290,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1464,
+       "completionTokens": 879
+      },
+      "firstTryValid": true,
+      "ms": 13315,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1457,
+       "completionTokens": 1202
+      },
+      "firstTryValid": true,
+      "ms": 21468,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1452,
+       "completionTokens": 742
+      },
+      "firstTryValid": true,
+      "ms": 12300,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2083,
+       "completionTokens": 2034
+      },
+      "firstTryValid": true,
+      "ms": 84005,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (Both teams played Copa del Rey matches 3-5 days before kickoff (Osasuna Dec 3, E | The council's home-win probabilities (0.50-0.55) only marginally exceed the mark)",
+      "confidence: edge 4.7 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (Both teams played Copa del Rey matches 3-5 days before kickoff (Osasuna Dec 3, E | The council's home-win probabilities (0.50-0.55) only marginally exceed the mark)"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T14:00Z",
+    "league": "eng.1",
+    "eventId": "401878748",
+    "home": "Newcastle United",
+    "away": "Sunderland"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1403,
+       "completionTokens": 979
+      },
+      "firstTryValid": true,
+      "ms": 25363,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1413,
+       "completionTokens": 1395
+      },
+      "firstTryValid": true,
+      "ms": 28540,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1406,
+       "completionTokens": 2473
+      },
+      "firstTryValid": true,
+      "ms": 36582,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1401,
+       "completionTokens": 1553
+      },
+      "firstTryValid": true,
+      "ms": 31955,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2042,
+       "completionTokens": 1858
+      },
+      "firstTryValid": true,
+      "ms": 48845,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The council's implied home‑win probability (~55%) barely exceeds the market's 53)",
+      "confidence: edge 0.3 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The council's implied home‑win probability (~55%) barely exceeds the market's 53)",
+      "confidence: edge 0.3 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T14:00Z",
+    "league": "eng.1",
+    "eventId": "401879212",
+    "home": "Everton",
+    "away": "Fulham"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1388,
+       "completionTokens": 1636
+      },
+      "firstTryValid": true,
+      "ms": 27325,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1398,
+       "completionTokens": 877
+      },
+      "firstTryValid": true,
+      "ms": 12522,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1391,
+       "completionTokens": 1275
+      },
+      "firstTryValid": true,
+      "ms": 22552,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1386,
+       "completionTokens": 1189
+      },
+      "firstTryValid": true,
+      "ms": 14388,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2075,
+       "completionTokens": 2995
+      },
+      "firstTryValid": true,
+      "ms": 48143,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The market-implied home win probability is 40.6% (odds), while the highest counc | Everton face a congested schedule with three matches in eight days (Nov 29, Dec )",
+      "confidence: edge 2.7 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The market-implied home win probability is 40.6% (odds), while the highest counc | Everton face a congested schedule with three matches in eight days (Nov 29, Dec )",
+      "confidence: edge 2.7 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T14:00Z",
+    "league": "fra.1",
+    "eventId": "401876377",
+    "home": "Troyes",
+    "away": "Lyon"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1173,
+       "completionTokens": 2035
+      },
+      "firstTryValid": true,
+      "ms": 30789,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1183,
+       "completionTokens": 1513
+      },
+      "firstTryValid": true,
+      "ms": 26748,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1176,
+       "completionTokens": 689
+      },
+      "firstTryValid": true,
+      "ms": 17231,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1171,
+       "completionTokens": 2407
+      },
+      "firstTryValid": true,
+      "ms": 66709,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 2,
+      "cached": false,
+      "usage": {
+       "promptTokens": 3642,
+       "completionTokens": 7300
+      },
+      "firstTryValid": false,
+      "ms": 151421,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: 30.0% < 40%"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: 30.0% < 35%"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T14:00Z",
+    "league": "ita.1",
+    "eventId": "401875029",
+    "home": "Lazio",
+    "away": "Atalanta"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "group": "ASArnXKKQgSKZkGkWQSKvfyCBzep6wmNZBfFoHNCG8zd",
+   "marketSignatures": [
+    "3EVscRFieE5Hc95PPfzzBneUc3rBxFFDg6uuH7M1w8XqeNn37V5KHzNw92pxjjJEWodUMHqCKfgr2rcwCMCSGYsG",
+    "476FaFg37MyZaEa1begbDXh3eAw9kdueXndCSU1jF8FaWoZfGWAXj3g6CM4WhCXas2fNiRTE8M7JdX5GMo6KSyoJ",
+    "344xqdc8U9tiCGcFLn5c7xDgXDVAunTWoLuYtzwWBBpxNJmvgfHB7W5iqWD5CfHQB7yknHCKwFNhjACdm9GcEu9",
+    "2uo5ToXkQGRppk5eDebAVyCBLjfGc1eJpMVeaACUQHNSbm5YxQBkaBut41vSHXvYeMHXkteyZiMwrxyRLiTvRRCM",
+    "23gn9eQcFJcsR1nvHzcdK5iULuRrbS7PfCp1rzcSfxxoBmJtd2uknbtmPSuEwXWnsgK2LDdQvC9zhT9dTdFVKAwt",
+    "2vj25rrgNzRnWd7zBCPWFFGBMn9yc2bLU4Xg1Kq3ZrwX4UBAFVK2Br4rMa45ujcAf2qyKiTEZqmTPzsfyZmhNTcq",
+    "5Nzhb5qFNp5k9tqAJnhFXDd2NWbG2Pv7vs5urwwmKEWhjcMvXTZR6tiXznzu8HC4RoujsiZiaV5yxkbuAuH54uC7",
+    "3nC38eLY1frgKACcwXxveNvVmgVLLa5srQeKLEqvkQstmcxqPFGkaaPA3y5aaKe1je2oPGDw4uTZdFkPAidzWN8m",
+    "3WRxWRbv4VWLWwoAw48FzivtG6kMAyinPCU3To4ScYVh89wbHNRx4EfsPsrfopyNqF9aA3DkYyRcHwdV3nH4CjE4",
+    "2YPqKZrhYDFGZQBvDeKutKWw1Ti4Ni6mCkdDHQYoAUK11Grjhr97zugXrsbkYuXUiSJKEigB8AJDah9RUT5jNJn3",
+    "5gk8Q7DPYc41cik5ayNw55rTspYPzZ4aMR19UDYPXSnrRumnApXUNf9RZwfij6oc3GqAcYqXGcj86wfUUEuQzjCB"
+   ],
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1094,
+       "completionTokens": 969
+      },
+      "firstTryValid": true,
+      "ms": 17010,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1104,
+       "completionTokens": 800
+      },
+      "firstTryValid": true,
+      "ms": 15850,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1097,
+       "completionTokens": 1960
+      },
+      "firstTryValid": true,
+      "ms": 39989,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1092,
+       "completionTokens": 1455
+      },
+      "firstTryValid": true,
+      "ms": 33750,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1782,
+       "completionTokens": 1741
+      },
+      "firstTryValid": true,
+      "ms": 30351,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: edge 5.5 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "call": "VEd53YFWRnuGtTpmazMQVhxFiaXkL1kez4xPz8fwGUY",
+     "signature": "5akgvkRjmDHRG3Fgj1DUsiXsaQ9MfXY9G1sbQMLQew9L5krcdyhvb1AFKRj8GTcT4NoQ3ryoz5xoTpLxHMqfgs7i",
+     "recordSignature": "BGMvFMDLeew4bUEUyA4wqawKQiM1rfgwEke8DtKqKBwH3vre6PCGHh66evt6rFwA6iqsTzhFw9xTCzWK1u3AMPz",
+     "plannedPass": true,
+     "plannedFailures": [],
+     "finalPass": true
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T14:30Z",
+    "league": "ger.1",
+    "eventId": "401884711",
+    "home": "Schalke 04",
+    "away": "Borussia Dortmund"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1270,
+       "completionTokens": 653
+      },
+      "firstTryValid": true,
+      "ms": 9650,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1280,
+       "completionTokens": 856
+      },
+      "firstTryValid": true,
+      "ms": 15421,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1273,
+       "completionTokens": 2430
+      },
+      "firstTryValid": true,
+      "ms": 36140,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1268,
+       "completionTokens": 1268
+      },
+      "firstTryValid": true,
+      "ms": 22656,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1929,
+       "completionTokens": 1561
+      },
+      "firstTryValid": true,
+      "ms": 38191,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (Dortmund played a German Cup match on 2026-12-02, only four days before kickoff, | The market's de‑vigged away‑win probability is 58.2%; the council's estimates (6)",
+      "confidence: edge 3.5 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (Dortmund played a German Cup match on 2026-12-02, only four days before kickoff, | The market's de‑vigged away‑win probability is 58.2%; the council's estimates (6)"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T15:15Z",
+    "league": "esp.1",
+    "eventId": "401882785",
+    "home": "Athletic Club",
+    "away": "Real Madrid"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1454,
+       "completionTokens": 1634
+      },
+      "firstTryValid": true,
+      "ms": 28955,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 2,
+      "cached": false,
+      "usage": {
+       "promptTokens": 3162,
+       "completionTokens": 1157
+      },
+      "firstTryValid": false,
+      "ms": 15297,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1457,
+       "completionTokens": 1239
+      },
+      "firstTryValid": true,
+      "ms": 19196,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1452,
+       "completionTokens": 675
+      },
+      "firstTryValid": true,
+      "ms": 14480,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": false,
+      "attempts": 2,
+      "cached": false,
+      "usage": {
+       "promptTokens": 4364,
+       "completionTokens": 12000
+      },
+      "firstTryValid": false,
+      "ms": 215299,
+      "retries": [],
+      "failed": true
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge 2.8 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge 2.8 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T16:15Z",
+    "league": "fra.1",
+    "eventId": "401876380",
+    "home": "Stade Rennais",
+    "away": "Brest"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1176,
+       "completionTokens": 1051
+      },
+      "firstTryValid": true,
+      "ms": 21622,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1186,
+       "completionTokens": 1242
+      },
+      "firstTryValid": true,
+      "ms": 17963,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1179,
+       "completionTokens": 721
+      },
+      "firstTryValid": true,
+      "ms": 24135,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1174,
+       "completionTokens": 1072
+      },
+      "firstTryValid": true,
+      "ms": 29940,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1862,
+       "completionTokens": 1874
+      },
+      "firstTryValid": true,
+      "ms": 38868,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: 32.5% < 40%"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: 32.5% < 35%"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T16:30Z",
+    "league": "eng.1",
+    "eventId": "401879209",
+    "home": "Tottenham Hotspur",
+    "away": "Arsenal"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1393,
+       "completionTokens": 2023
+      },
+      "firstTryValid": true,
+      "ms": 35715,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1403,
+       "completionTokens": 951
+      },
+      "firstTryValid": true,
+      "ms": 22028,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1396,
+       "completionTokens": 1016
+      },
+      "firstTryValid": true,
+      "ms": 19808,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1391,
+       "completionTokens": 1724
+      },
+      "firstTryValid": true,
+      "ms": 25979,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2124,
+       "completionTokens": 4126
+      },
+      "firstTryValid": true,
+      "ms": 72270,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The council's estimated Arsenal win probability (0.52–0.53) barely exceeds the m)",
+      "confidence: edge 3.4 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The council's estimated Arsenal win probability (0.52–0.53) barely exceeds the m)"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T16:30Z",
+    "league": "ger.1",
+    "eventId": "401884710",
+    "home": "SV Elversberg",
+    "away": "VfB Stuttgart"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1245,
+       "completionTokens": 1320
+      },
+      "firstTryValid": true,
+      "ms": 25652,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1255,
+       "completionTokens": 457
+      },
+      "firstTryValid": true,
+      "ms": 6851,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1248,
+       "completionTokens": 2321
+      },
+      "firstTryValid": true,
+      "ms": 39799,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1243,
+       "completionTokens": 1520
+      },
+      "firstTryValid": true,
+      "ms": 41361,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1847,
+       "completionTokens": 1869
+      },
+      "firstTryValid": true,
+      "ms": 47222,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 2 of 4 roles agree < 3",
+      "confidence: edge 3.2 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 2 of 4 roles agree < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T17:00Z",
+    "league": "ita.1",
+    "eventId": "401875006",
+    "home": "Juventus",
+    "away": "Udinese"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1073,
+       "completionTokens": 1355
+      },
+      "firstTryValid": true,
+      "ms": 21510,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1083,
+       "completionTokens": 1603
+      },
+      "firstTryValid": true,
+      "ms": 23246,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1076,
+       "completionTokens": 2391
+      },
+      "firstTryValid": true,
+      "ms": 38524,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1071,
+       "completionTokens": 2121
+      },
+      "firstTryValid": true,
+      "ms": 33119,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1718,
+       "completionTokens": 1348
+      },
+      "firstTryValid": true,
+      "ms": 31623,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: edge 1.6 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: edge 1.6 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T17:30Z",
+    "league": "esp.1",
+    "eventId": "401882782",
+    "home": "Getafe",
+    "away": "Valencia"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1468,
+       "completionTokens": 1261
+      },
+      "firstTryValid": true,
+      "ms": 17932,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1478,
+       "completionTokens": 500
+      },
+      "firstTryValid": true,
+      "ms": 8874,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1471,
+       "completionTokens": 824
+      },
+      "firstTryValid": true,
+      "ms": 23409,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1466,
+       "completionTokens": 956
+      },
+      "firstTryValid": true,
+      "ms": 14677,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2118,
+       "completionTokens": 1392
+      },
+      "firstTryValid": true,
+      "ms": 27669,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 2 of 4 roles agree < 3",
+      "confidence: 36.5% < 40%"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 2 of 4 roles agree < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T19:45Z",
+    "league": "fra.1",
+    "eventId": "401876383",
+    "home": "Marseille",
+    "away": "Nice"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1165,
+       "completionTokens": 670
+      },
+      "firstTryValid": true,
+      "ms": 8470,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1175,
+       "completionTokens": 730
+      },
+      "firstTryValid": true,
+      "ms": 11667,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1168,
+       "completionTokens": 1431
+      },
+      "firstTryValid": true,
+      "ms": 44872,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1163,
+       "completionTokens": 1516
+      },
+      "firstTryValid": true,
+      "ms": 33701,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1796,
+       "completionTokens": 2453
+      },
+      "firstTryValid": true,
+      "ms": 54475,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge 2.5 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge 2.5 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T19:45Z",
+    "league": "ita.1",
+    "eventId": "401874995",
+    "home": "AC Milan",
+    "away": "Parma"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1082,
+       "completionTokens": 1551
+      },
+      "firstTryValid": true,
+      "ms": 29411,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1092,
+       "completionTokens": 548
+      },
+      "firstTryValid": true,
+      "ms": 10065,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1085,
+       "completionTokens": 1883
+      },
+      "firstTryValid": true,
+      "ms": 26989,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1080,
+       "completionTokens": 1153
+      },
+      "firstTryValid": true,
+      "ms": 17558,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1701,
+       "completionTokens": 912
+      },
+      "firstTryValid": true,
+      "ms": 15904,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: edge -0.7 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "confidence: edge -0.7 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-06T20:00Z",
+    "league": "esp.1",
+    "eventId": "401882784",
+    "home": "Atlético Madrid",
+    "away": "Real Betis"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1468,
+       "completionTokens": 1010
+      },
+      "firstTryValid": true,
+      "ms": 17867,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1478,
+       "completionTokens": 864
+      },
+      "firstTryValid": true,
+      "ms": 13178,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1471,
+       "completionTokens": 663
+      },
+      "firstTryValid": true,
+      "ms": 9884,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1466,
+       "completionTokens": 760
+      },
+      "firstTryValid": true,
+      "ms": 15234,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2136,
+       "completionTokens": 2047
+      },
+      "firstTryValid": true,
+      "ms": 38484,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (Atlético Madrid's recent home form is weaker than portrayed: they lost 2-1 to Ba | The council's average implied probability (~0.59) barely exceeds the de‑vigged m)",
+      "confidence: edge -0.5 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (Atlético Madrid's recent home form is weaker than portrayed: they lost 2-1 to Ba | The council's average implied probability (~0.59) barely exceeds the de‑vigged m)",
+      "confidence: edge -0.5 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  }
+ ]
+}

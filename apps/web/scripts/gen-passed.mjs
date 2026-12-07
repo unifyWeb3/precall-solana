@@ -1,10 +1,11 @@
-// Build step: snapshot the council's "passed on" decisions (research/evidence/publish-*.json, outside
-// git) into lib/passed.generated.json (gitignored) for the Home and Analysts pages.
+// Build step: snapshot the council's "passed on" decisions (evidence/council/publish-*.json, committed;
+// exported and sanitised from research/ by scripts/export-evidence.mjs) into lib/passed.generated.json
+// (gitignored) for the Home and Analysts pages. A clean clone builds the same lists.
 // Only fixtures that have ALREADY KICKED OFF at build time, that no analyst published, from real (not
 // dry) runs. Only a generic category per analyst: no numbers, no outcome, nothing about the lean.
 import fs from "node:fs";
 import path from "node:path";
-const dir = path.resolve(import.meta.dirname, "../../../research/evidence");
+const dir = path.resolve(import.meta.dirname, "../../../evidence/council");
 const out = path.resolve(import.meta.dirname, "../lib/passed.generated.json");
 const now = Date.now();
 
@@ -38,10 +39,13 @@ for (const file of files) {
 }
 const passed = [...byEvent.values()].sort((a, b) => b.kickoff.localeCompare(a.kickoff));
 const all = [...studied.values()];
+const pendingFile = path.join(dir, "pending.json");
+const pending = fs.existsSync(pendingFile) ? JSON.parse(fs.readFileSync(pendingFile, "utf8")) : { notKickedOff: 0, notKickedOffPublished: 0 };
+const published = all.filter((e) => e.published).length + pending.notKickedOffPublished;
 const counts = {
-  studied: all.length,
-  published: all.filter((e) => e.published).length,
-  passedOn: all.filter((e) => !e.published).length,
+  studied: all.length + pending.notKickedOff,
+  published,
+  passedOn: all.length + pending.notKickedOff - published,
   passedKickedOff: passed.length, // the listed subset
 };
 fs.writeFileSync(out, JSON.stringify({ at: new Date(now).toISOString(), counts, passed }) + "\n");

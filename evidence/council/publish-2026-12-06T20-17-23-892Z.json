@@ -1,0 +1,52 @@
+{
+ "ranAt": "2026-12-06T20:17:23.892Z",
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "published": {
+  "Sharp": 0,
+  "Volume": 0
+ },
+ "usage": {
+  "calls": 15,
+  "prompt": 19647,
+  "completion": 23007,
+  "cached": 0
+ },
+ "roleStats": {
+  "tactical": {
+   "calls": 3,
+   "ok": 3,
+   "firstTryValid": 3,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "stats": {
+   "calls": 3,
+   "ok": 3,
+   "firstTryValid": 3,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "squad": {
+   "calls": 3,
+   "ok": 3,
+   "firstTryValid": 3,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "context": {
+   "calls": 3,
+   "ok": 3,
+   "firstTryValid": 3,
+   "transientRetries": 0,
+   "failed": []
+  },
+  "skeptic": {
+   "calls": 3,
+   "ok": 3,
+   "firstTryValid": 3,
+   "transientRetries": 0,
+   "failed": []
+  }
+ },
+ "reports": []
+}
