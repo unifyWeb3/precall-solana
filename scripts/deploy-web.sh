@@ -23,6 +23,9 @@ export WEB_FAUCET_SECRET="$(cat keys/web-faucet.json)"
 export PM_AMM_FAUCET_URL=$(grep "^PM_AMM_FAUCET_URL=" .env | cut -d= -f2-)
 SITE_URL_ENV=$(grep "^NEXT_PUBLIC_SITE_URL=" .env | cut -d= -f2- || true)
 [ -z "$SITE_URL_ENV" ] || export NEXT_PUBLIC_SITE_URL="$SITE_URL_ENV"
+# The commit this deploy is built from, shown at /api/health ("-dirty" if tracked files differ from it).
+export NEXT_PUBLIC_BUILD_COMMIT="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . ':!evidence' ':!docs/OWN_WALLETS.md' || echo -dirty)"
+echo "build commit: $NEXT_PUBLIC_BUILD_COMMIT"
 # Practice wallet (browser keypair, devnet only) is off unless .env has PRACTICE_WALLET=1.
 [ "$(grep "^PRACTICE_WALLET=" .env | cut -d= -f2- || true)" = 1 ] && export NEXT_PUBLIC_PRACTICE_WALLET=1 || export NEXT_PUBLIC_PRACTICE_WALLET=0
 echo "practice wallet flag: $NEXT_PUBLIC_PRACTICE_WALLET"

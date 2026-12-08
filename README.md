@@ -16,6 +16,32 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 >
 > **Council built during Dec 1–8.** Five roles (tactical, stats, squad, context, skeptic) and four gates; every threshold below was set from this week's data.
 
+## For judges: check it in 2 minutes
+
+| Do this | You see |
+|---|---|
+| Open the [live app](https://precall-solana.vercel.app) and press **Try a practice pick** | A practice round (random result from a devnet block hash, labelled "not a real match") with a live pm-AMM price board, the analyst's stake and a countdown. One is always open |
+| **Connect wallet → Practice wallet (no install)**, or Solflare on devnet | A devnet test wallet made in your browser and funded with test USDC and a little devnet SOL. Test money only |
+| **Unlock pick · 1 USDC** | The pick and the analyst's edge over the market appear; your unlock is on chain |
+| **Back** the pick | A pm-AMM swap, quoted by simulating the exact transaction first; the toast links to Solscan |
+| Open [/proof](https://precall-solana.vercel.app/proof) | The Dec 6 incident first, then Lazio v Atalanta: a real pick that lost, the forfeited stake and each unlocker's refund claim, every step linked to its transaction |
+| On the [Lazio pick](https://precall-solana.vercel.app/call/VEd53YFWRnuGtTpmazMQVhxFiaXkL1kez4xPz8fwGUY), open **Under the hood → Verify this call** | "Match": the revealed pick hashes to the commitment published before kickoff, rebuilt from public transactions |
+| Open [/traction](https://precall-solana.vercel.app/traction) | Confirmed outside wallets, outside wallets not linked to us, and our own wallets, counted separately; ours never count |
+| `curl https://precall-solana.vercel.app/api/health` | `ok`, the worker's last on-chain heartbeat age and the deployed commit |
+| `pnpm install && pnpm check:live` (no keys or `.env` needed) | One PASS line per live check: programs, upgrade authority, vault owner, site health, public API, verify, RPC proxy. `--save` writes the run to [evidence/](evidence) |
+| `pnpm claims:verify` | Every number in these docs re-derived from chain ([docs/CLAIMS.md](docs/CLAIMS.md)); exits 1 on drift |
+
+## Judging criteria
+
+The main track asks: "could this be a real product that people will actually use?", looking for "a real user and problem, a working end-to-end demo, a reason it belongs on Solana, and quality of execution."
+
+| Criterion (quoted) | Where we meet it |
+|---|---|
+| "a real user and problem" | Soccer fans pay tipsters on Telegram and tip sites, get nothing back when a tip is wrong, and have no record of who was right. Precall refunds an unlocker from the analyst's stake when the pick loses, by program rule |
+| "a working end-to-end demo" | Practice rounds run all day: unlock, back, settle and claim on devnet with no install. A real pick settled as a loss and its unlockers claimed refunds ([/proof](https://precall-solana.vercel.app/proof)). After every deploy a fresh wallet runs unlock and back on the live site, and our test wallet claims every settled practice round |
+| "a reason it belongs on Solana" | A 1 USDC unlock needs fees of a fraction of a cent. Each pick is publish, unlock, reveal and settle plus market swaps, confirming within seconds around kickoff. USDC is native, and our program reads pm-AMM's accounts directly to settle |
+| "quality of execution" | Anchor program tested in CI against the binary deployed on devnet (`tests.program` in [CLAIMS.md](docs/CLAIMS.md)); claims re-derived from chain; a read-only live checker; a locked-down RPC proxy and verify endpoint; failures disclosed, not hidden ([SECURITY.md](SECURITY.md)) |
+
 ## Devnet addresses
 
 | What | Address |
