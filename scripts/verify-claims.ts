@@ -85,7 +85,7 @@ if (fs.existsSync(so)) {
   const raw = Buffer.from((await conn.getAccountInfo(new PublicKey(programData)))!.data).subarray(45);
   const same = raw.subarray(0, local.length).equals(local) && raw.subarray(local.length).every((b) => b === 0);
   add("program.binary", "fixed", "Deployed bytes equal target/deploy/precall.so (zero padding aside)", `${same} (${local.length} bytes)`, "ProgramData bytes vs local build");
-}
+} else console.log("SKIP program.binary: no local build at target/deploy/precall.so (build it with `anchor build` to compare the deployed bytes)");
 
 // ---------- config and vault ----------
 const cfg: Any = await program.account.config.fetch(configPda());

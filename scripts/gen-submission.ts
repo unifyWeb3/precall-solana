@@ -36,5 +36,6 @@ const between = (a: string, b: string) => out.split(a)[1]!.split(b)[0]!.trim();
 const short = between("SHORT_START", "SHORT_END");
 const long = between("LONG_START", "LONG_END");
 fs.writeFileSync(path.join(R, "SUBMISSION.md"), out);
-console.log(`SUBMISSION.md written from CLAIMS.md (${at}): short ${short.length}/280, long ${long.length}/5000`);
-if (short.length > 280 || long.length > 5000) process.exit(1);
+// Long description budget 4,800 (the form allows 5,000): headroom so regenerated numbers can't push it over.
+console.log(`SUBMISSION.md written from CLAIMS.md (${at}): short ${short.length}/280, long ${long.length}/4800 (form limit 5000)`);
+if (short.length > 280 || long.length > 4800) process.exit(1);
