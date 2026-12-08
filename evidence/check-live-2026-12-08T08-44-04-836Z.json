@@ -1,0 +1,62 @@
+{
+  "at": "2026-12-08T08:44:04.836Z",
+  "site": "https://precall-solana.vercel.app",
+  "program": "AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS",
+  "results": [
+    {
+      "check": "Precall program is deployed and executable on devnet",
+      "pass": true,
+      "detail": "https://solscan.io/account/AS2gzTNLXT29wiY5BJX56rfeMHJWpsj6XWd4qizJYEhS?cluster=devnet"
+    },
+    {
+      "check": "Upgrade authority is the one we disclose (an upgradeable program is trust in us)",
+      "pass": true,
+      "detail": "AM3HyswRdhBUi2tZzBdEkqK3NL41HNSDFG9Sa3BMFJmC https://solscan.io/account/DZ7d7mw8ThaPiDYZCWJGJ1mX5dx1QXvFrLvW8s6S5RC8?cluster=devnet"
+    },
+    {
+      "check": "pm-AMM program is deployed on devnet",
+      "pass": true,
+      "detail": "https://solscan.io/account/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet"
+    },
+    {
+      "check": "Forfeited-stake vault is owned by the Config PDA",
+      "pass": true,
+      "detail": "116 test USDC https://solscan.io/account/4deaGS7MDmZTZegGNbvFyegsacotsTHiia6gzxNj9kQ7?cluster=devnet"
+    },
+    {
+      "check": "Site health: worker heartbeat fresh, call index and vault readable",
+      "pass": true,
+      "detail": "https://precall-solana.vercel.app/api/health worker 11 s ago, build 04b73d5"
+    },
+    {
+      "check": "Deployed site code matches this checkout",
+      "pass": true,
+      "detail": "deployed 04b73d5, local 04b73d5"
+    },
+    {
+      "check": "Public API lists calls, with a practice round open to try now",
+      "pass": true,
+      "detail": "8 calls, 1 practice open: https://precall-solana.vercel.app/call/2t4XFTgTNLPCnrfdA2QV4Sw4xt2d54DM5TCjoitiZAeb"
+    },
+    {
+      "check": "Public API never includes an unrevealed pick",
+      "pass": true,
+      "detail": "https://precall-solana.vercel.app/api/v1/calls"
+    },
+    {
+      "check": "Verify: Lazio v Atalanta's reveal matches its pre-kickoff commitment",
+      "pass": true,
+      "detail": "status match, 5 RPC calls, publish 5akgvkRjmDHR…"
+    },
+    {
+      "check": "Verify refuses addresses that aren't Precall calls",
+      "pass": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "check": "RPC proxy answers allowed methods and refuses others",
+      "pass": true,
+      "detail": "getGenesisHash -> devnet; requestAirdrop -> HTTP 403"
+    }
+  ]
+}
