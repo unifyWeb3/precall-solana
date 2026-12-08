@@ -15,6 +15,7 @@ if [ -z "$WEB_RPC_URL" ]; then
     echo "WEB_RPC_URL is not set in .env (the web app's own RPC key). Add it, or rerun with ALLOW_SHARED_RPC=1."; exit 1
   fi
 fi
+case "$WEB_RPC_URL" in https://*) ;; *) echo "WEB_RPC_URL must be a full https:// RPC URL (e.g. https://devnet.helius-rpc.com/?api-key=...), not a bare key"; exit 1;; esac
 # The live functions read their env from the Vercel project at runtime, not from this build.
 vercel env ls production 2>/dev/null | grep -qw WEB_RPC_URL || { echo "WEB_RPC_URL is not set in the Vercel project (production); the site would fail at runtime. Set it first."; exit 1; }
 export WEB_VIEW_KEY=$(grep "^WEB_VIEW_KEY=" .env | cut -d= -f2-)
