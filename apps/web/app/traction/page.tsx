@@ -61,7 +61,10 @@ function Line({ title, note, b, headline, faucet = true }: { title: string; note
 export default async function Traction() {
   let t: Awaited<ReturnType<typeof traction>>;
   try {
-    t = await traction();
+    // At build time, give up after 40 s (Next fails a page after 60 s) and use the fallback below.
+    t = process.env.NEXT_PHASE === "phase-production-build"
+      ? await Promise.race([traction(), new Promise<never>((_, no) => setTimeout(() => no(new Error("build-time read took over 40 s")), 40_000).unref())])
+      : await traction();
   } catch (e) {
     // At build time a throttled RPC must not fail the deploy: ship this state and let the 5-minute
     // refresh fill the page. At runtime rethrow, so the last good page keeps being served.
