@@ -22,6 +22,15 @@ const COMPARE: { row: string; tipster: string; market: string; precall: string }
 
 const ROADMAP = ["Mainnet with real USDC, after an external audit", "A hosted worker, so trading closes on time even when one machine is off", "Unlocks gated by World ID, one person per unlock", "Decentralised result resolution in place of our resolver key", "More sports and leagues", "Outside analysts staking their own picks", "A fee model: a share of unlock fees for the protocol"];
 
+// The trust split, from SECURITY.md. Left: rules the program enforces. Right: what depends on us.
+const SPLIT: [string, string][] = [
+  ["A pick can't change after it is published: reveal must match the hash locked before kickoff.", "The program is upgradeable by our key (multisig or revoke before mainnet)."],
+  ["A wrong analyst loses at least half the stake; unlockers are paid from it first, capped per unlocker.", "Results are posted by our resolver key, only when two of three sources agree."],
+  ["No instruction can withdraw the forfeited-stake vault.", "Our web server can read picks before they are public, to show them to unlockers."],
+  ["An analyst can't resolve its own market.", "One laptop worker closes trading, reveals and settles. Twice it left trading open past its close (Dec 6, Dec 8)."],
+  ["If pm-AMM's account layout changes, settlement stops instead of misreading it.", "Devnet only, test USDC, not audited."],
+];
+
 export default function About() {
   return (
     <div className={`max-w-3xl space-y-12 ${serif.variable}`}>
@@ -84,6 +93,30 @@ export default function About() {
         </p>
       </section>
 
+      <section aria-labelledby="split-h">
+        <h2 id="split-h" className="text-2xl font-semibold tracking-tight">
+          On chain, and what we run
+        </h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line">
+                <th scope="col" className="w-1/2 py-2 pr-4 font-semibold">Enforced by the program</th>
+                <th scope="col" className="w-1/2 py-2 font-semibold">Run by us (trust us)</th>
+              </tr>
+            </thead>
+            <tbody className="align-top">
+              {SPLIT.map(([chain, us]) => (
+                <tr key={chain} className="border-b border-line">
+                  <td className="py-2 pr-4">{chain}</td>
+                  <td className="py-2 text-muted">{us}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section aria-labelledby="trust-h">
         <h2 id="trust-h" className="text-2xl font-semibold tracking-tight">
           What you trust today
@@ -92,7 +125,7 @@ export default function About() {
           {[
             "It runs on Solana devnet with test USDC. Nothing real is at stake, and the program has not been audited.",
             "Results are entered by our resolver key, which cannot own an analyst, and only after at least two of three independent sources agree.",
-            "Trading closes and picks are revealed by a worker on one laptop. On Dec 6 it was asleep and trading closed four hours late; on devnet that cost nothing real.",
+            "Trading closes and picks are revealed by a worker on one laptop. On Dec 6 it was asleep and trading closed four hours late; on Dec 8 a restart left a practice round open for hours past its close. On devnet that cost nothing real.",
             "Our web server can read every pick before it is public: it holds the key that decrypts the copy shown to people who unlocked. That is trust in us, not cryptography.",
             "Analysts don't trade their own picks today. If they did, waiting until after kickoff would be our worker's rule; the program can't enforce it.",
             "Forfeited stakes go to a vault that no instruction in the current program can withdraw from, including us. But the program can still be upgraded with our key today; a multisig or revoking that key is planned before any mainnet use.",

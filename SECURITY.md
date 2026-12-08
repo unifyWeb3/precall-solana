@@ -42,6 +42,8 @@ vulnerability reporting on this repository if it is enabled.
   settling all wait for it. When it was asleep on Dec 6, trading on Lazio v Atalanta stayed open
   for hours after the close was due, and one wallet traded during the match (`lazio.incident`). A
   missed reveal counts against the analyst like a wrong pick, so unlockers are paid as on a loss.
+  On Dec 8 a laptop restart stopped it again overnight and a practice round stayed open for hours
+  past its close.
   Mainnet would need always-on, redundant infrastructure.
 
 ## Site protections
