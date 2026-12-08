@@ -7,6 +7,7 @@ The Traction page and `pnpm traction:report` never count these. Project keys (an
 
 | Address | Wallet | Note |
 |---|---|---|
+| DjzFzs15ztqcx5xgpNBDF4JtGmTurB5va2PYdnUVEDjY | fresh-run-16 (keys/) | post-deploy fresh-wallet check |
 | 9ihwgve2Wjp8rAEhe7VKoghpchLpf7NVf1s5uLvx8Ueg | fresh-run-15 (keys/) | post-deploy fresh-wallet check |
 | 8xwY7aVuULb9fxSZ2EufAVve9KcowZE6F5e4Jf6JqvRS | fresh-run-14 (keys/) | post-deploy fresh-wallet check |
 | HHaekfpt6vFVkFsFKz6Kb2zrQ1MVpWjCuF1abyZ5BcVM | fresh-run-13 (keys/) | post-deploy fresh-wallet check |
