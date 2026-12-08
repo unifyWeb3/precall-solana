@@ -1,3 +1,4 @@
+import { WorkerBanner } from "@/components/WorkerBanner";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCall, getClosingPrices, getMarket, getPracticeRound, getResultMemo } from "@/lib/server/chain";
@@ -50,6 +51,7 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-6">
+      <WorkerBanner />
       <header className="space-y-3">
         <Link href="/" className="inline-flex min-h-10 items-center gap-1 text-sm text-muted hover:text-ink">
           <Icon name="arrow" className="h-4 w-4 rotate-180" /> All picks

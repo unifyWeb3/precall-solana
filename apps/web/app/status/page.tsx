@@ -1,3 +1,4 @@
+import { WorkerBanner, WORKER_STALE_SECS } from "@/components/WorkerBanner";
 import Link from "next/link";
 import { getHeartbeat, getMarket, listCalls } from "@/lib/server/chain";
 import { PM_AMM_PROGRAM_ID, PRECALL_PROGRAM_ID, USDC_MINT, explorerAccount, explorerTx } from "@/lib/config";
@@ -9,7 +10,7 @@ import { ReadAt } from "@/components/ReadAt";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "System status: Precall" };
 
-const STALE_SECS = 30 * 60; // heartbeat every 10 min; three missed = stale
+const STALE_SECS = WORKER_STALE_SECS; // heartbeat every 10 min; same threshold as the site-wide banner
 const utc = (t: number) => new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 
 export default async function Status() {
@@ -39,6 +40,7 @@ export default async function Status() {
 
   return (
     <div className="max-w-3xl space-y-8">
+      <WorkerBanner />
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">System status</h1>
         <div className="mt-2">

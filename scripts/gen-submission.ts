@@ -1,7 +1,6 @@
 // Fill ../research/SUBMISSION.template.md with values from docs/CLAIMS.md and write ../research/SUBMISSION.md.
 // Placeholders: {{id}} = the claim's value; {{id#k}} = the k-th part of a "a / b / c" value, with any
-// trailing "(...)" removed; {{at}} = when CLAIMS.md was generated; {{PRIOR_WORK}} = ../research/PRIOR_WORK.txt
-// (the user-approved prior-work sentence) or a visible PENDING marker. Fails on an unknown placeholder
+// trailing "(...)" removed; {{at}} = when CLAIMS.md was generated. Fails on an unknown placeholder
 // or when a description is over the form's limit. Run `pnpm claims:write` first for fresh live values.
 import fs from "node:fs";
 import path from "node:path";
@@ -16,12 +15,9 @@ const claims = new Map(
     return [c[0]!.replace(/^\| `|`$/g, ""), c[3]!] as [string, string];
   }),
 );
-const prior = path.join(R, "PRIOR_WORK.txt");
-const PRIOR = fs.existsSync(prior) ? fs.readFileSync(prior, "utf8").trim() : "**[PENDING USER APPROVAL: prior-work sentence. The rules say: \"Building on an existing project? Say in your description what you added during the hackathon.\"]**";
 const missing: string[] = [];
 const out = fs.readFileSync(path.join(R, "SUBMISSION.template.md"), "utf8").replace(/\{\{([\w.]+)(?:#(\d+))?\}\}/g, (_, id: string, k?: string) => {
   if (id === "at") return at;
-  if (id === "PRIOR_WORK") return PRIOR;
   const v = claims.get(id);
   if (v === undefined) {
     missing.push(id);
@@ -40,5 +36,5 @@ const between = (a: string, b: string) => out.split(a)[1]!.split(b)[0]!.trim();
 const short = between("SHORT_START", "SHORT_END");
 const long = between("LONG_START", "LONG_END");
 fs.writeFileSync(path.join(R, "SUBMISSION.md"), out);
-console.log(`SUBMISSION.md written from CLAIMS.md (${at}): short ${short.length}/280, long ${long.length}/5000${fs.existsSync(prior) ? "" : "; prior-work sentence PENDING"}`);
+console.log(`SUBMISSION.md written from CLAIMS.md (${at}): short ${short.length}/280, long ${long.length}/5000`);
 if (short.length > 280 || long.length > 5000) process.exit(1);
