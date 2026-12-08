@@ -54,8 +54,11 @@ jobs:
         run: pnpm --filter @precall/worker test
       - name: Web tests (route and RPC guard)
         run: pnpm --filter @precall/web test
-      - name: Next build
-        run: pnpm --filter @precall/web build
+      # Compile only: prerendering reads Solana devnet, and the public RPC rate-limits CI. The real
+      # deploy (scripts/deploy-web.sh) runs the full build, with prerendering, on our own RPC.
+      - name: Next build (compile) and client-secret check
+        working-directory: apps/web
+        run: npx next build --experimental-build-mode compile && node scripts/check-client-secrets.mjs
         env:
           WEB_RPC_URL: https://api.devnet.solana.com
           NEXT_TELEMETRY_DISABLED: "1"
