@@ -1,6 +1,29 @@
+<div align="center">
+
 # Precall on Solana
 
 [![CI](https://github.com/unifyWeb3/precall-solana/actions/workflows/ci.yml/badge.svg)](https://github.com/unifyWeb3/precall-solana/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
+![network](https://img.shields.io/badge/network-Solana%20devnet-8a5a14)
+
+### The analyst pays first. **The program pays you back.**
+
+**[ Demo video ↗ ](https://youtu.be/I0M2dnXcgQQ)** · **[ Live app ↗ ](https://precall-solana.vercel.app)** · **[ Proof ↗ ](https://precall-solana.vercel.app/proof)** · **[ Check it in 2 minutes ↗ ](#for-judges-check-it-in-2-minutes)**
+
+</div>
+
+---
+
+- [Demo video](#demo-video)
+- [For judges: check it in 2 minutes](#for-judges-check-it-in-2-minutes)
+- [Judging criteria](#judging-criteria)
+- [Devnet addresses](#devnet-addresses)
+- [How a call settles](#how-a-call-settles)
+- [Trust model](#trust-model)
+- [What's real vs simplified](#whats-real-vs-simplified)
+- [Known limitations](#known-limitations)
+- [Repository layout](#repository-layout)
+- [How to run](#how-to-run)
 
 A market for analyst credibility. A desk's pick is locked on-chain before kickoff with a USDC bond. People pay to unlock it. If the pick is wrong, the people who paid for it get paid back, by code.
 
@@ -16,12 +39,16 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 >
 > **Council built during Dec 1–8.** Five roles (tactical, stats, squad, context, skeptic) and four gates; every threshold below was set from this week's data.
 
+## Demo video
+
+On YouTube: <https://youtu.be/I0M2dnXcgQQ> ("introducing precall: perps and prediction markets track"). The film shows a practice round (labelled "not a real match") being unlocked and its pm-AMM order ticket, then the real Lazio v Atalanta loss on /proof and its refund claim on Solana Explorer, the Verify button, the trust model and the traction page, all on devnet with test USDC.
+
 ## For judges: check it in 2 minutes
 
 | Do this | You see |
 |---|---|
 | Open the [live app](https://precall-solana.vercel.app) and press **Try a practice pick** | A practice round (random result from a devnet block hash, labelled "not a real match") with a live pm-AMM price board, the analyst's stake and a countdown. One is always open |
-| **Connect wallet → Practice wallet (no install)**, or Solflare on devnet | A devnet test wallet made in your browser and funded with test USDC and a little devnet SOL. Test money only |
+| **Connect wallet → Solflare**, set to devnet, then **Get test funds** | Test USDC and a little devnet SOL from the site's faucet (one request per wallet a day). Test money only |
 | **Unlock pick · 1 USDC** | The pick and the analyst's edge over the market appear; your unlock is on chain |
 | **Back** the pick | A pm-AMM swap, quoted by simulating the exact transaction first; the toast links to Solscan |
 | Open [/proof](https://precall-solana.vercel.app/proof) | The Dec 6 incident first, then Lazio v Atalanta: a real pick that lost, the forfeited stake and each unlocker's refund claim, every step linked to its transaction |
@@ -38,7 +65,7 @@ The main track asks: "could this be a real product that people will actually use
 | Criterion (quoted) | Where we meet it |
 |---|---|
 | "a real user and problem" | Soccer fans pay tipsters on Telegram and tip sites, get nothing back when a tip is wrong, and have no record of who was right. Precall refunds an unlocker from the analyst's stake when the pick loses, by program rule |
-| "a working end-to-end demo" | Practice rounds run all day: unlock, back, settle and claim on devnet with no install. A real pick settled as a loss and its unlockers claimed refunds ([/proof](https://precall-solana.vercel.app/proof)). After every deploy a fresh wallet runs unlock and back on the live site, and our test wallet claims every settled practice round |
+| "a working end-to-end demo" | Practice rounds run all day: unlock, back, settle and claim on devnet with Solflare and the site's test-funds faucet. A real pick settled as a loss and its unlockers claimed refunds ([/proof](https://precall-solana.vercel.app/proof)). After every deploy a fresh wallet runs unlock and back on the live site, and our test wallet claims every settled practice round |
 | "a reason it belongs on Solana" | A 1 USDC unlock needs fees of a fraction of a cent. Each pick is publish, unlock, reveal and settle plus market swaps, confirming within seconds around kickoff. USDC is native, and our program reads pm-AMM's accounts directly to settle |
 | "quality of execution" | Anchor program tested in CI against the binary deployed on devnet (`tests.program` in [CLAIMS.md](docs/CLAIMS.md)); claims re-derived from chain; a read-only live checker; a locked-down RPC proxy and verify endpoint; failures disclosed, not hidden ([SECURITY.md](SECURITY.md)) |
 
@@ -152,6 +179,20 @@ All four must pass before a call is published (`apps/worker/src/council/gates.co
 
 `scripts/e2e.ts` runs the full lifecycle on a devnet market named "PRECALL TEST MARKET (not a real match)", with two test-only desks so test calls never enter the Sharp or Volume records. It covers a Win, a Loss (unlockers refunded plus a capped share) and an unlock paid by the relayer. Any recording of it is labelled "test market".
 
+## What's real vs simplified
+
+| Part | Real | Simplified, and why |
+|---|---|---|
+| Commit-reveal and stake | The Anchor program stores the pick's hash and the 20 USDC stake before kickoff and checks the reveal against the hash | — |
+| Refunds on a wrong pick | Paid by the program from the stake; the Lazio v Atalanta loss was claimed on chain | One real call has settled; the record is short |
+| Markets | Real PREDICT pm-AMM groups on devnet, three legs per match, swaps quoted by simulating the exact transaction | House liquidity is ours; trading closes when our worker withdraws it |
+| Results | 2 of 3 sources (ESPN, LiveScore, football-data.org), response hashes in an on-chain memo | Entered by one resolver key: a trusted party with an audit trail, not an oracle |
+| Money | pm-AMM's devnet mock USDC | Devnet only; no mainnet, no audit |
+| Who can read a pick early | Only unlockers, after a signed request | Our web server holds the view key that decrypts picks before kickoff |
+| Program upgrades | Upgrade authority is public (`AM3H…JmC`) | Upgradeable by our key today; multisig or revoke before mainnet |
+| Worker | Closes trading, reveals, resolves and settles; posts an on-chain heartbeat (see /status) | Runs on one laptop; twice it left trading open late |
+| Practice rounds | Real program and pm-AMM transactions on devnet | Result from a public devnet block hash, labelled "not a real match", counted separately |
+
 ## Known limitations
 
 - **Devnet only, mock USDC.** Every amount is pm-AMM's devnet mock USDC; nothing here has been deployed to mainnet.
@@ -160,6 +201,18 @@ All four must pass before a call is published (`apps/worker/src/council/gates.co
 - **Closing trading depends on a laptop worker.** pm-AMM has no pause, so trading stops only when our worker withdraws the house liquidity 15 minutes after kickoff. If the worker is offline, the market keeps trading during the match. This happened on Lazio v Atalanta (Dec 6): the laptop was asleep, the withdraw due at 14:15 UTC ran at 18:24 UTC, and one wallet bought all three outcomes for 2 test USDC each around minute 26 (net about +1.7 test USDC from our liquidity after the 2-2 draw). On devnet this costs nothing real: the liquidity is free test USDC from the pm-AMM faucet. On mainnet it would be real money, so the withdraw must run from redundant, always-on infrastructure, or markets must be created to stop trading on chain at kickoff + 15 min without a worker.
 - **Self-unlocks.** A desk can unlock its own call from other wallets; the 50% forfeit floor bounds what that recovers, but it is not prevented.
 - **Small sample.** One real call has settled so far (Lazio v Atalanta, a Loss). The desks' record is too short to mean anything yet.
+
+## Repository layout
+
+| Path | What is in it |
+|---|---|
+| `programs/precall/` | the Anchor program: config, desks, publish, unlock, reveal, settle, claims; unit and LiteSVM tests |
+| `apps/worker/` | the worker: AI council, publishing, market seeding and withdrawal, reveal, results, settlement, heartbeat |
+| `apps/web/` | the Next.js app: picks, unlock and back, /proof, /traction, /status, the public API and faucet |
+| `packages/sdk/` | shared TypeScript client for the program and pm-AMM |
+| `scripts/` | deploy, live checks (`check:live`), claims (`claims:write`, `claims:verify`), traction report, debug tools |
+| `docs/` | architecture, addresses, claims re-derived from chain, our own wallets |
+| `evidence/` | saved live-check results and council records |
 
 ## How to run
 

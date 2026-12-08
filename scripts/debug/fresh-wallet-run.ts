@@ -66,7 +66,7 @@ try {
   step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk), "unlock"))}`);
 } catch (e) {
   // A reused wallet may already hold this unlock; /api/pick below still proves the unlock exists on chain.
-  if (!REUSE || !/already in use|0x0\b/.test(String((e as Error).message) + JSON.stringify((e as { logs?: unknown }).logs ?? ""))) throw e;
+  if (!REUSE || !/already in use|0x0\b|"Custom":0\}/.test(String((e as Error).message) + JSON.stringify((e as { logs?: unknown }).logs ?? ""))) throw e;
   step("unlock: this wallet already unlocked this call (persistent check wallet); checking the pick instead");
 }
 await solMark("unlock");
