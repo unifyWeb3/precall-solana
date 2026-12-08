@@ -11,8 +11,8 @@
 //     or its balance no longer covers one more run (RUN_COST); the worker refills it to 0.5 when below 0.15.
 //     Both answer { empty: true }, which the site shows as "The faucet is empty today..."
 //   - a wallet that already holds >= MIN_HAVE SOL (= one drip: enough for a full run)
-// The faucet wallet itself is kept at most FAUCET_CAP_SOL (0.5) by the worker's top-up, so a total
-// failure of these checks loses at most that.
+// The worker only tops the faucet up to 0.5 SOL; the team may fund it by hand above that (5.47 SOL on
+// Dec 8). A total failure of these checks loses at most its balance, in devnet SOL.
 import crypto from "node:crypto";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createTransferInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
