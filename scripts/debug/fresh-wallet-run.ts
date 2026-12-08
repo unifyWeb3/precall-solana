@@ -21,9 +21,13 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const conn = new Connection(process.env.RPC_URLS!.split(",")[0]!, "confirmed");
 const ex = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
 const keyFile = path.join(ROOT, "keys", `${name}.json`);
-if (fs.existsSync(keyFile)) throw new Error(`${keyFile} exists: a fresh run needs a new wallet`);
-const kp = Keypair.generate();
-fs.writeFileSync(keyFile, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600 });
+// REUSE=1: the persistent post-deploy check wallet (keys/check-wallet.json, listed in docs/OWN_WALLETS.md
+// before every build) is loaded instead of a new one, so the deployed site always knows it is ours.
+const REUSE = process.env.REUSE === "1";
+if (!REUSE && fs.existsSync(keyFile)) throw new Error(`${keyFile} exists: a fresh run needs a new wallet`);
+if (REUSE && !fs.existsSync(keyFile)) throw new Error(`${keyFile} missing: create it with scripts/debug/make-check-wallet.ts`);
+const kp = REUSE ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(keyFile, "utf8")))) : Keypair.generate();
+if (!REUSE) fs.writeFileSync(keyFile, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600 });
 const w = kp.publicKey;
 console.log(`wallet ${w.toBase58()} (saved to keys/${name}.json)`);
 const ua = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.join(ROOT, "keys/upgrade-authority.json"), "utf8"))));
@@ -58,7 +62,13 @@ const calls = (await (await fetch(`${site}/api/calls?all=1`)).json()) as { calls
 const c = calls.calls.find((x) => x.call === callId);
 if (!c) throw new Error(`call ${callId} not listed by ${site}/api/calls?all=1`);
 const desk = deskPda(ALL_DESKS.find((d) => d.id === c.deskId)!.authority);
-step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk), "unlock"))}`);
+try {
+  step(`unlock ${ex(await send(await unlockIxs(conn, w, new PublicKey(callId), desk), "unlock"))}`);
+} catch (e) {
+  // A reused wallet may already hold this unlock; /api/pick below still proves the unlock exists on chain.
+  if (!REUSE || !/already in use|0x0\b/.test(String((e as Error).message) + JSON.stringify((e as { logs?: unknown }).logs ?? ""))) throw e;
+  step("unlock: this wallet already unlocked this call (persistent check wallet); checking the pick instead");
+}
 await solMark("unlock");
 
 const issuedAt = new Date().toISOString();
