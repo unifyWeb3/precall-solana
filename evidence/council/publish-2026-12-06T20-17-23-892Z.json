@@ -48,5 +48,318 @@
    "failed": []
   }
  },
- "reports": []
+ "reports": [
+  {
+   "fixture": {
+    "kickoff": "2026-12-07T17:30Z",
+    "league": "ita.1",
+    "eventId": "401875011",
+    "home": "Venezia",
+    "away": "Sassuolo"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1080,
+       "completionTokens": 980
+      },
+      "firstTryValid": true,
+      "ms": 22772,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1090,
+       "completionTokens": 1458
+      },
+      "firstTryValid": true,
+      "ms": 41656,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1083,
+       "completionTokens": 989
+      },
+      "firstTryValid": true,
+      "ms": 29682,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1078,
+       "completionTokens": 506
+      },
+      "firstTryValid": true,
+      "ms": 26395,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1629,
+       "completionTokens": 3720
+      },
+      "firstTryValid": true,
+      "ms": 74962,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: 38.0% < 40%"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge -5.0 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-07T19:45Z",
+    "league": "ita.1",
+    "eventId": "401875107",
+    "home": "Fiorentina",
+    "away": "Cagliari"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1080,
+       "completionTokens": 1035
+      },
+      "firstTryValid": true,
+      "ms": 26185,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1090,
+       "completionTokens": 680
+      },
+      "firstTryValid": true,
+      "ms": 12563,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1083,
+       "completionTokens": 1893
+      },
+      "firstTryValid": true,
+      "ms": 48043,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1078,
+       "completionTokens": 1280
+      },
+      "firstTryValid": true,
+      "ms": 29216,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1740,
+       "completionTokens": 3701
+      },
+      "firstTryValid": true,
+      "ms": 86381,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge -3.5 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: 1 of 4 roles agree < 3",
+      "confidence: edge -3.5 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  },
+  {
+   "fixture": {
+    "kickoff": "2026-12-07T20:00Z",
+    "league": "esp.1",
+    "eventId": "401882778",
+    "home": "Sevilla",
+    "away": "Málaga"
+   },
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "council": {
+    "calls": [
+     {
+      "role": "tactical",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1386,
+       "completionTokens": 811
+      },
+      "firstTryValid": true,
+      "ms": 23642,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "stats",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1396,
+       "completionTokens": 717
+      },
+      "firstTryValid": true,
+      "ms": 20783,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "squad",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1389,
+       "completionTokens": 1805
+      },
+      "firstTryValid": true,
+      "ms": 111514,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "context",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 1384,
+       "completionTokens": 1041
+      },
+      "firstTryValid": true,
+      "ms": 33858,
+      "retries": [],
+      "failed": false
+     },
+     {
+      "role": "skeptic",
+      "ok": true,
+      "attempts": 1,
+      "cached": false,
+      "usage": {
+       "promptTokens": 2061,
+       "completionTokens": 2391
+      },
+      "firstTryValid": true,
+      "ms": 77642,
+      "retries": [],
+      "failed": false
+     }
+    ]
+   },
+   "decisions": [
+    {
+     "desk": "sharp",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The market-implied home win probability is 65.6%, while the council's estimates )",
+      "confidence: edge 2.9 pts < 6"
+     ],
+     "finalPass": null
+    },
+    {
+     "desk": "volume",
+     "plannedPass": false,
+     "plannedFailures": [
+      "evidence: skeptic veto (The market-implied home win probability is 65.6%, while the council's estimates )",
+      "confidence: edge 2.9 pts < 3"
+     ],
+     "finalPass": null
+    }
+   ]
+  }
+ ]
 }
