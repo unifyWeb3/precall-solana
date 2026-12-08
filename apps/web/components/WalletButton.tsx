@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
+import { PracticeWalletName, PRACTICE_LABEL } from "./wallet/PracticeWallet";
+import { useTestFunds } from "./TestFunds";
 
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
 /** Set only after the user clicked Connect and the wallet approved; read by WalletRoot's autoConnect. */
@@ -28,11 +30,24 @@ export function WalletButton({ autoOpen = false }: { autoOpen?: boolean }) {
   useEffect(() => {
     if (publicKey) window.localStorage.setItem(CONNECTED_FLAG, "1");
   }, [publicKey]);
-  const sorted = [...wallets].sort((a, b) => (a.adapter.name === "Solflare" ? -1 : b.adapter.name === "Solflare" ? 1 : 0));
+  // Practice wallet: fund it from the site faucet once per wallet, right after its first connect.
+  const isPractice = wallet?.adapter.name === PracticeWalletName;
+  const funds = useTestFunds();
+  useEffect(() => {
+    if (!publicKey || !isPractice) return;
+    const k = `precall:practice-funded:${publicKey.toBase58()}`;
+    if (window.localStorage.getItem(k)) return;
+    window.localStorage.setItem(k, "1");
+    void funds.run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicKey, isPractice]);
+  const rank = (n: string) => (n === "Solflare" ? 0 : n === PracticeWalletName ? 1 : 2);
+  const sorted = [...wallets].filter((w) => w.readyState !== WalletReadyState.Unsupported).sort((a, b) => rank(a.adapter.name) - rank(b.adapter.name));
 
   if (publicKey)
     return (
       <button onClick={() => { window.localStorage.removeItem(CONNECTED_FLAG); void disconnect(); }} className="min-h-10 rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm" aria-label={`Connected ${wallet?.adapter.name ?? "wallet"} ${publicKey.toBase58()}. Disconnect`}>
+        {isPractice && <span className="mr-2 rounded bg-paper px-1.5 py-0.5 text-xs text-muted" title={PRACTICE_LABEL}>Test wallet</span>}
         <span className="num">{short(publicKey.toBase58())}</span>
       </button>
     );
@@ -71,8 +86,11 @@ export function WalletButton({ autoOpen = false }: { autoOpen?: boolean }) {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={w.adapter.icon} alt="" width={20} height={20} />
-                <span className="flex-1">{w.adapter.name}</span>
-                <span className="text-xs text-muted">{ready ? "Detected" : "Install"}</span>
+                <span className="flex-1">
+                  {w.adapter.name}
+                  {w.adapter.name === PracticeWalletName && <span className="block text-xs text-muted">{PRACTICE_LABEL}</span>}
+                </span>
+                <span className="text-xs text-muted">{w.adapter.name === PracticeWalletName ? "" : ready ? "Detected" : "Install"}</span>
               </button>
             );
           })}

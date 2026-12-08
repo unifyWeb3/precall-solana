@@ -23,6 +23,9 @@ export WEB_FAUCET_SECRET="$(cat keys/web-faucet.json)"
 export PM_AMM_FAUCET_URL=$(grep "^PM_AMM_FAUCET_URL=" .env | cut -d= -f2-)
 SITE_URL_ENV=$(grep "^NEXT_PUBLIC_SITE_URL=" .env | cut -d= -f2- || true)
 [ -z "$SITE_URL_ENV" ] || export NEXT_PUBLIC_SITE_URL="$SITE_URL_ENV"
+# Practice wallet (browser keypair, devnet only) is off unless .env has PRACTICE_WALLET=1.
+[ "$(grep "^PRACTICE_WALLET=" .env | cut -d= -f2- || true)" = 1 ] && export NEXT_PUBLIC_PRACTICE_WALLET=1 || export NEXT_PUBLIC_PRACTICE_WALLET=0
+echo "practice wallet flag: $NEXT_PUBLIC_PRACTICE_WALLET"
 node scripts/export-evidence.mjs
 node scripts/export-wallets.mjs
 [ -z "$(git status --porcelain evidence docs/OWN_WALLETS.md)" ] || echo "NOTE: evidence/council or docs/OWN_WALLETS.md changed in this deploy; commit it so the repo matches the site"

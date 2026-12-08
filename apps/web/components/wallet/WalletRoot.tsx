@@ -5,12 +5,13 @@
 import { useCallback, useMemo, type ReactNode } from "react";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
+import { PracticeWalletAdapter, PRACTICE_WALLET_ENABLED } from "./PracticeWallet";
 export { WalletButton } from "../WalletButton";
 const CONNECTED_FLAG = "precall:connected-before"; // same key as WalletButton
 
 export function WalletRoot({ children }: { children: ReactNode }) {
   const endpoint = typeof window === "undefined" ? "http://localhost/api/rpc" : `${window.location.origin}/api/rpc`;
-  const wallets = useMemo(() => [new SolflareWalletAdapter({ network: "devnet" as never })], []);
+  const wallets = useMemo(() => [new SolflareWalletAdapter({ network: "devnet" as never }), ...(PRACTICE_WALLET_ENABLED ? [new PracticeWalletAdapter()] : [])], []);
   // Connect only on click. A silent reconnect happens only for a wallet this browser connected here
   // before (the user clicked Connect and approved); never on a first visit.
   const autoConnect = useCallback(async () => typeof window !== "undefined" && window.localStorage.getItem(CONNECTED_FLAG) === "1", []);

@@ -30,6 +30,9 @@ export default async function Home() {
   const all = await listCalls({ all: true });
   const real = all.filter((c) => !isPractice(c.label));
   const practice = all.filter((c) => /^Practice\b/i.test(c.label) && phase(c, now) === "open");
+  // "Try a practice pick": the practice round with unlocks still open that locks soonest.
+  const tryPick = practice.filter((c) => c.lockTs > now).sort((a, b) => Number(!/^Practice round/i.test(a.label)) - Number(!/^Practice round/i.test(b.label)) || a.lockTs - b.lockTs)[0];
+  const tryHref = tryPick ? `/call/${tryPick.call}` : "#picks";
   const live = real.filter((c) => phase(c, now) !== "settled").sort((a, b) => a.lockTs - b.lockTs);
   const done = real.filter((c) => phase(c, now) === "settled").sort((a, b) => b.lockTs - a.lockTs).slice(0, 6);
   const markets = new Map<string, MarketView | null>();
@@ -44,16 +47,16 @@ export default async function Home() {
     <div className={`space-y-14 ${serif.variable}`}>
       <section className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
         <div>
-          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Soccer picks with the analyst&apos;s <em className="pr-[0.12em] italic">money</em> on the line.</h1>
+          <h1 className="font-serif text-[2.6rem] leading-[1.05] tracking-tight sm:text-6xl">Pay for the pick. If it&apos;s <em className="pr-[0.12em] italic">wrong</em>, the stake pays you back.</h1>
           <p className="mt-4 max-w-xl text-lg text-muted">
-            An <Term k="analyst">AI analyst</Term> stakes 20 USDC on every pick before kickoff. Unlock a pick for 1 USDC. If it&apos;s wrong, the stake pays you back.
+            An <Term k="analyst">AI analyst</Term> stakes 20 USDC on every soccer pick before kickoff; you unlock one for 1 USDC.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <a href="#picks" className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-ink px-5 text-sm font-medium text-white">
-              See the picks <Icon name="arrow" />
-            </a>
+            <Link href={tryHref} className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-ink px-5 text-sm font-medium text-white">
+              Try a practice pick <Icon name="arrow" />
+            </Link>
             <Link href="/about" className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] border border-ink px-5 text-sm font-medium">
-              How it works
+              Read how it works
             </Link>
           </div>
         </div>
