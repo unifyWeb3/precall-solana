@@ -12,7 +12,7 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 - **System status:** https://precall-solana.vercel.app/status (worker heartbeat read from chain, next deadlines)
 - **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Security and trust](SECURITY.md) · [Addresses](docs/ADDRESSES.md) · [Claims, re-derived from chain by `scripts/verify-claims.ts`](docs/CLAIMS.md)
 
-> Work in progress for the Solana Foundation "Perps and Prediction Markets" hackathon (Dec 1–8, 2026). Built during the hackathon: this repository's first commit is 2026-12-03.
+> Work in progress for the Solana Foundation "Perps and Prediction Markets" hackathon (Dec 1–8, 2026). Precall began as an earlier project by our team on another chain (precall.fun, built for the Arc hackathon). We no longer had that code. The Solana program, pm-AMM integration, worker and web app in this repo were written during this hackathon. This repository's first commit is 2026-12-03.
 >
 > **Council built during Dec 1–8.** Five roles (tactical, stats, squad, context, skeptic) and four gates; every threshold below was set from this week's data.
 

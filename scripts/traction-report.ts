@@ -2,7 +2,7 @@
 // status (outside / unknown / own), the reason, first and last activity, how it was funded and each
 // action with its signature. Same counting code as the Traction page (apps/web/lib/traction-core.ts).
 //   npx tsx --env-file=.env scripts/traction-report.ts [--json]
-// Wallet lists: research/OWN_WALLETS.md (+ project keys from HOUSE_WALLETS in apps/web/lib/config.ts).
+// Wallet lists: docs/OWN_WALLETS.md (+ project keys from HOUSE_WALLETS in apps/web/lib/config.ts).
 import fs from "node:fs";
 import path from "node:path";
 import { AnchorProvider, Program, Wallet } from "@anchor-lang/core";
@@ -24,7 +24,7 @@ const redact = (s: string) => s.replace(/api-key=[A-Za-z0-9-]+/g, "api-key=REDAC
 
 const base: Record<string, string> = {};
 for (const a of HOUSE_WALLETS) base[a] = "project key (keys/, HOUSE_WALLETS)";
-const mdPath = path.join(ROOT, "research/OWN_WALLETS.md");
+const mdPath = path.join(ROOT, "docs/OWN_WALLETS.md");
 const lists = parseWalletLists(fs.existsSync(mdPath) ? fs.readFileSync(mdPath, "utf8") : "", base);
 
 // Every call the program holds (open Calls + permanent CallRecords). Live desks with a real fixture

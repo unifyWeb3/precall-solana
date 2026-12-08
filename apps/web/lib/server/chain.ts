@@ -11,8 +11,9 @@ import { ALL_DESKS, DESKS, PM_AMM_PROGRAM_ID, HEARTBEAT_KEY, PRACTICE_DESK, RESO
 type Any = any;
 
 export function rpcUrl(): string {
-  const u = process.env.RPC_URL ?? process.env.RPC_URLS?.split(",")[0];
-  if (!u) throw new Error("RPC_URL is not set");
+  // The web app's own RPC endpoint and key, separate from the worker's RPC_URLS (user, 2026-12-08).
+  const u = process.env.WEB_RPC_URL;
+  if (!u) throw new Error("WEB_RPC_URL is not set (the web app's own RPC; the worker uses RPC_URLS)");
   return u;
 }
 let conn: Connection | null = null;

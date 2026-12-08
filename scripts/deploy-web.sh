@@ -4,12 +4,27 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -f .env.local apps/web/.env.local
-export RPC_URL=$(grep "^RPC_URLS=" .env | cut -d= -f2- | cut -d, -f1)
+# The web app has its own RPC key (WEB_RPC_URL), separate from the worker's RPC_URLS. No silent
+# fallback: without it the deploy stops, unless ALLOW_SHARED_RPC=1 is set on purpose.
+export WEB_RPC_URL=$(grep "^WEB_RPC_URL=" .env | cut -d= -f2- || true)
+if [ -z "$WEB_RPC_URL" ]; then
+  if [ "${ALLOW_SHARED_RPC:-}" = 1 ]; then
+    echo "WARNING: WEB_RPC_URL missing; ALLOW_SHARED_RPC=1, so the web build uses the worker's first RPC_URLS entry"
+    export WEB_RPC_URL=$(grep "^RPC_URLS=" .env | cut -d= -f2- | cut -d, -f1)
+  else
+    echo "WEB_RPC_URL is not set in .env (the web app's own RPC key). Add it, or rerun with ALLOW_SHARED_RPC=1."; exit 1
+  fi
+fi
+# The live functions read their env from the Vercel project at runtime, not from this build.
+vercel env ls production 2>/dev/null | grep -qw WEB_RPC_URL || { echo "WEB_RPC_URL is not set in the Vercel project (production); the site would fail at runtime. Set it first."; exit 1; }
 export WEB_VIEW_KEY=$(grep "^WEB_VIEW_KEY=" .env | cut -d= -f2-)
 export WEB_FAUCET_SECRET="$(cat keys/web-faucet.json)"
 export PM_AMM_FAUCET_URL=$(grep "^PM_AMM_FAUCET_URL=" .env | cut -d= -f2-)
+SITE_URL_ENV=$(grep "^NEXT_PUBLIC_SITE_URL=" .env | cut -d= -f2- || true)
+[ -z "$SITE_URL_ENV" ] || export NEXT_PUBLIC_SITE_URL="$SITE_URL_ENV"
 node scripts/export-evidence.mjs
-[ -z "$(git status --porcelain evidence)" ] || echo "NOTE: evidence/council changed in this deploy; commit it so the repo matches the site"
+node scripts/export-wallets.mjs
+[ -z "$(git status --porcelain evidence docs/OWN_WALLETS.md)" ] || echo "NOTE: evidence/council or docs/OWN_WALLETS.md changed in this deploy; commit it so the repo matches the site"
 vercel build --prod > logs/vercel-build.log 2>&1 || { sed -E 's/api-key=[A-Za-z0-9-]+/api-key=REDACTED/g' logs/vercel-build.log | tail -30; exit 1; }
 grep -q "check-client-secrets OK" logs/vercel-build.log || { echo "client secret check missing"; exit 1; }
 [ -z "$(find .vercel/output -name '.env*')" ] || { echo ".env file in build output"; exit 1; }

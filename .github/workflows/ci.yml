@@ -57,5 +57,5 @@ jobs:
       - name: Next build
         run: pnpm --filter @precall/web build
         env:
-          RPC_URL: https://api.devnet.solana.com
+          WEB_RPC_URL: https://api.devnet.solana.com
           NEXT_TELEMETRY_DISABLED: "1"

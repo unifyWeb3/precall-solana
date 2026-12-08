@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # After every web deploy (user rule, 2026-12-07): a brand-new wallet runs unlock -> back on an open
 # practice round on the live site, and earlier fresh-run wallets claim on settled practice rounds.
-# The new wallet is recorded as ours (research/OWN_WALLETS.md) so traction never counts it.
+# The new wallet is recorded as ours (research/OWN_WALLETS.md, exported to docs/OWN_WALLETS.md) so traction never counts it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SITE="${1:-https://precall-solana.vercel.app}"
@@ -23,5 +23,6 @@ if a not in s:
     s=s[:j]+f'\n| {a} | {n} (keys/) | post-deploy fresh-wallet check |'+s[j:]
     open(p,'w').write(s)
 PY
+node ../../scripts/export-wallets.mjs  # keep docs/OWN_WALLETS.md (committed) in step
 timeout 300 npx tsx --env-file=../../.env ../../scripts/debug/claim-pending.ts "$SITE" 2>&1 | red
 echo "| $(date -u '+%Y-%m-%d %H:%M') | post-deploy check: $NAME ($ADDR, ours) unlock + back on practice $CALL; pending fresh-run claims made | live site works after deploy | scripts/post-deploy-check.sh |" >> ../../../research/OPS_LOG.md

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const NAMES = ["WEB_VIEW_KEY", "WEB_FAUCET_SECRET", "RPC_URL", "REVEAL_BACKUP_KEY", "NVIDIA_API_KEY"];
+const NAMES = ["WEB_VIEW_KEY", "WEB_FAUCET_SECRET", "WEB_RPC_URL", "RPC_URL", "REVEAL_BACKUP_KEY", "NVIDIA_API_KEY"];
 // Solana's public endpoints carry no key and are shipped to browsers on purpose (CI builds with one).
 const PUBLIC_RPC = /^https:\/\/api\.(devnet|testnet|mainnet-beta)\.solana\.com\/?$/;
 const values = NAMES.map((n) => process.env[n]).filter((v) => v && v.length >= 16 && !PUBLIC_RPC.test(v));

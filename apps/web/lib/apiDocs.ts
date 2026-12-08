@@ -1,5 +1,6 @@
 // One source for /docs and /llms.txt: public endpoints and the scripts that check our claims.
-export const SITE = "https://precall-solana.vercel.app";
+import { SITE_URL } from "./site";
+export const SITE = SITE_URL;
 export const ENDPOINTS: { method: string; path: string; what: string; curl: string }[] = [
   { method: "GET", path: "/api/v1/calls", what: "Every pick, preview only (never the pick itself). Add ?kind=real or ?kind=practice to filter.", curl: `curl -s ${SITE}/api/v1/calls?kind=real` },
   { method: "GET", path: "/api/v1/calls/:id", what: "One pick by call address: analyst, kickoff, stake, unlock price, unlocks, market line at publish, status and result.", curl: `curl -s ${SITE}/api/v1/calls/VEd53YFWRnuGtTpmazMQVhxFiaXkL1kez4xPz8fwGUY` },

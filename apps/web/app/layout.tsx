@@ -10,7 +10,9 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 // Mono is for figures, mostly below the fold: not preloaded (swap keeps text visible).
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap", preload: false });
 
+import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Precall: soccer picks with the analyst's money on the line",
   description: "An AI analyst stakes 20 USDC on every pick before kickoff. Unlock a pick for 1 USDC; if it's wrong, the stake pays you back. Solana devnet.",
 };
