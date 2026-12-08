@@ -16,13 +16,14 @@ import { lossSplit } from "../packages/sdk/src/payout.ts";
 import { DESKS, PM_AMM_PROGRAM_ID, PRACTICE_DESK, PRECALL_PROGRAM_ID, RESOLVER, TREASURY, USDC_MINT, WEB_FAUCET, HEARTBEAT_KEY } from "../apps/web/lib/config.ts";
 import { LAZIO, LAZIO_INCIDENT, UPGRADE_AUTHORITY, VAULT } from "../apps/web/lib/proof.ts";
 import { verifyCall } from "../apps/web/lib/verify.ts";
+import { retryingFetch } from "./rpc-retry.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WRITE = process.argv.includes("--write");
 const rpc = process.env.RPC_URLS?.split(",")[0] ?? "https://api.devnet.solana.com";
-const conn = new Connection(rpc, "confirmed");
+const conn = new Connection(rpc, { commitment: "confirmed", fetch: retryingFetch });
 const program: Any = new Program(idl as never, new AnchorProvider(conn, new Wallet(Keypair.generate()), {}));
 const tx = (s: string) => `https://solscan.io/tx/${s}?cluster=devnet`;
 const acct = (a: string) => `https://solscan.io/account/${a}?cluster=devnet`;

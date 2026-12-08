@@ -13,11 +13,13 @@ import { PM_AMM_PROGRAM_ID } from "../packages/sdk/src/pmAmm.ts";
 import { DESKS, HOUSE_WALLETS, RESOLVER, USDC_MINT, WEB_FAUCET, deskPda } from "../apps/web/lib/config.ts";
 import { loadRegistry } from "../apps/worker/src/results/registry.ts";
 import { classify, collectActivity, linkage, parseWalletLists, statusOf, type MarketRef, type WalletActivity } from "../apps/web/lib/traction-core.ts";
+import { retryingFetch } from "./rpc-retry.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 const ROOT = path.resolve(import.meta.dirname, "..");
-const conn = new Connection(process.env.RPC_URLS!.split(",")[0]!, "confirmed");
+// RPC: first of RPC_URLS, else the public devnet endpoint (slower: rate-limited), so a clean clone runs it.
+const conn = new Connection(process.env.RPC_URLS?.split(",")[0] ?? "https://api.devnet.solana.com", { commitment: "confirmed", fetch: retryingFetch });
 const program: Any = new Program(idl as never, new AnchorProvider(conn, new Wallet(Keypair.generate()), {}));
 const pm = PmAmmClient.readOnly(conn, PM_AMM_PROGRAM_ID, USDC_MINT);
 const redact = (s: string) => s.replace(/api-key=[A-Za-z0-9-]+/g, "api-key=REDACTED");
