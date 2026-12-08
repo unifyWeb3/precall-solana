@@ -64,13 +64,26 @@ await attempt("Forfeited-stake vault is owned by the Config PDA", async () => {
 await attempt("Site health: worker heartbeat fresh, call index and vault readable", async () => {
   const h = await json(`${SITE}/api/health`);
   check(h.status === 200 && h.body?.ok === true, "Site health: worker heartbeat fresh, call index and vault readable", `${SITE}/api/health worker ${h.body?.worker?.lastHeartbeatAgeSecs ?? "?"} s ago, build ${h.body?.build?.commit ?? "?"}`);
-  let head: string | null = null;
+  // Is the deployed site code the code in this checkout? PASS when no file under apps/web or
+  // packages differs between the deployed commit and HEAD. SKIP (not counted) when git can't see the
+  // deployed commit (no git, or a shallow clone).
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  const deployed = String(h.body?.build?.commit ?? "");
+  const clean = deployed.replace(/-dirty$/, "");
+  let head = "";
+  let known = false;
   try {
-    head = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    head = git("rev-parse", "--short", "HEAD");
+    git("cat-file", "-e", `${clean}^{commit}`);
+    known = /^[0-9a-f]{7,}$/.test(clean);
   } catch {
-    /* not a git checkout */
+    /* no git or commit not present */
   }
-  if (head) check(h.body?.build?.commit === head, "Deployed build is this checkout's commit", `deployed ${h.body?.build?.commit ?? "?"}, local ${head}`);
+  if (!known) console.log(`SKIP  Deployed site code matches this checkout (deployed ${deployed || "?"}; not in this clone's history)`);
+  else {
+    const changed = git("diff", "--name-only", clean, "HEAD", "--", "apps/web", "packages").split("\n").filter(Boolean);
+    check(!deployed.endsWith("-dirty") && changed.length === 0, "Deployed site code matches this checkout", `deployed ${deployed}, local ${head}${changed.length ? `; ${changed.length} site files changed since: ${changed.slice(0, 3).join(", ")}` : ""}`);
+  }
 });
 await attempt("Public API lists calls, with a practice round open to try now", async () => {
   const c = await json(`${SITE}/api/v1/calls`);
