@@ -58,6 +58,8 @@ On YouTube: <https://youtu.be/I0M2dnXcgQQ> ("introducing precall: perps and pred
 | `pnpm install && pnpm check:live` (no keys or `.env` needed) | One PASS line per live check: programs, upgrade authority, vault owner, site health, public API, verify, RPC proxy. `--save` writes the run to [evidence/](evidence) |
 | `pnpm claims:verify` | Every number in these docs re-derived from chain ([docs/CLAIMS.md](docs/CLAIMS.md)); exits 1 on drift |
 
+Technical walkthrough (added Dec 8, after submissions closed): https://youtu.be/ZZicSl54KCM
+
 ## Judging criteria
 
 The main track asks: "could this be a real product that people will actually use?", looking for "a real user and problem, a working end-to-end demo, a reason it belongs on Solana, and quality of execution."
