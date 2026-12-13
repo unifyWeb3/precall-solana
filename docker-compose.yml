@@ -1,0 +1,27 @@
+# Always-on worker loop. Secrets stay on the host:
+#   ./.env    (PREC..._ENV_FILE)  and  ./keys/  (devnet keypairs, mode 600 dir)
+# The admin trigger is published on host loopback only; reach it over SSH, never expose it publicly.
+#   ssh -L 8787:127.0.0.1:8787 host   then POST http://127.0.0.1:8787/trigger locally.
+services:
+  worker:
+    build: .
+    image: precall-worker
+    restart: unless-stopped
+    environment:
+      # .env is mounted read-only; runtime/env.ts loads it from this path.
+      PREC..._ENV_FILE: /run/secrets/precall.env
+      # Inside the container bind all interfaces; the published port below is loopback-only on the host.
+      WORKER_ADMIN_HOST: "0.0.0.0"
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./run:/app/run
+      - ./apps/worker/cache:/app/apps/worker/cache
+      - type: bind
+        source: ./.env
+        target: /run/secrets/precall.env
+        read_only: true
+      - type: bind
+        source: ./keys
+        target: /app/keys
+        read_only: true

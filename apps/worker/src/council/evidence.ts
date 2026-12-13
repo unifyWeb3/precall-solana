@@ -7,8 +7,9 @@ export type EvidenceTag = "form_stats" | "injury_lineup" | "fixture_context" | "
 
 export interface EvidenceItem {
   id: string;
-  /** "social" is reserved for future social feeds: gates never let it back an injury/lineup claim. */
-  provider: "ESPN" | "DraftKings" | "social";
+  /** "social" is reserved for future social feeds: gates never let it back an injury/lineup claim.
+   *  "paidSearch" is budgeted web search bought over x402 (sources/paidEvidence.ts); source-backed. */
+  provider: "ESPN" | "DraftKings" | "social" | "paidSearch";
   kind: "bookmakerOdds" | "lastFiveBothTeams" | "standings" | "headToHead" | "leagueNews" | "lineups" | "venue";
   tags: EvidenceTag[];
   text: string;

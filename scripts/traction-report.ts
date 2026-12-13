@@ -102,7 +102,10 @@ const links = await linkage(conn, all.unknown.active.map((w) => w.wallet), lists
 const notLinked = all.unknown.active.filter((w) => !links.get(w.wallet));
 if (process.argv.includes("--json")) {
   const linked = all.unknown.active.filter((w) => links.get(w.wallet)).map((w) => ({ wallet: w.wallet, why: links.get(w.wallet) }));
-  console.log(JSON.stringify({ pulled, markets, rows, real, practice, all, notLinked: notLinked.map((w) => w.wallet), linked }, null, 2));
+  // Await the write drain before exiting: console.log + process.exit truncates large output
+  // to a pipe (claims:verify captures this via execFileSync; the JSON outgrew the pipe buffer
+  // at ~146 KB and claims died mid-document).
+  await new Promise<void>((resolve, reject) => process.stdout.write(JSON.stringify({ pulled, markets, rows, real, practice, all, notLinked: notLinked.map((w) => w.wallet), linked }, null, 2) + "\n", (e) => (e ? reject(e) : resolve())));
   process.exit(0);
 }
 console.log(`Traction report, pulled ${pulled} from ${redact(conn.rpcEndpoint).replace(/\?.*/, "")} (devnet)`);

@@ -1,0 +1,17 @@
+# Secrets and local state never enter the image (mounted at runtime instead).
+.git
+.env
+.env.*
+!.env.example
+keys/
+run/
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+target/
+apps/worker/cache/
+research/
+evidence/
+logs/
+*.log

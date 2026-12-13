@@ -11,6 +11,7 @@ import { callPda, computeCommitment, configPda, deskPda, newSalt, reasoningHash,
 import { recordPda } from "../../../packages/sdk/src/pda.ts";
 import { launchFairGroup, readLegPrices } from "../../../packages/sdk/src/pmAmmOps.ts";
 import { buildPacket, type EvidencePacket } from "./council/evidence.ts";
+import { augmentPacketFromEnv, type AugmentResult } from "./sources/paidEvidence.ts";
 import { runCouncil, type CouncilRun } from "./council/council.ts";
 import { DESK_GATES, FUNNEL, type DeskId } from "./council/gates.config.ts";
 import { evaluateGates, OUTCOMES, type GateResult, type MarketCheck } from "./council/gates.ts";
@@ -47,6 +48,8 @@ export interface DeskDecision {
 export interface PublishReport {
   fixture: Fixture;
   model: string;
+  /** Paid-evidence procurement outcome for this fixture (disabled unless env-enabled). */
+  paidEvidence?: AugmentResult;
   council: Pick<CouncilRun, "calls">;
   group?: string;
   marketSignatures?: string[];
@@ -89,13 +92,17 @@ export async function publishFixture(opts: {
   const now = new Date();
   const packet = buildPacket(fixture.eventId, opts.summary, now);
   if (!packet.fair) throw new Error(`${fixture.eventId}: no fair price`);
+  // Paid search only fills gaps (missing lineups/news) and never spends on a dry run.
+  const paidEvidence = opts.dryRun || (packet.present.has("lineups") && packet.present.has("leagueNews"))
+    ? { status: "disabled" as const, added: 0 }
+    : await augmentPacketFromEnv(packet, `${packet.home} v ${packet.away} team news injuries lineup`);
   const run = await runCouncil(packet, opts.llm);
   fs.mkdirSync(PRIVATE_DIR, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(PRIVATE_DIR, `council-${fixture.eventId}-${run.ranAt.replace(/[:.]/g, "-")}.json`), JSON.stringify({ packet: { ...packet, present: [...packet.present], providers: [...packet.providers] }, run }, null, 2), { mode: 0o600 });
 
   const kickTs = Math.floor(Date.parse(packet.kickoff) / 1000);
   const leadH = Math.max((kickTs - now.getTime() / 1000) / 3600, 0);
-  const report: PublishReport = { fixture, model: run.model, council: { calls: run.calls }, decisions: [] };
+  const report: PublishReport = { fixture, model: run.model, paidEvidence, council: { calls: run.calls }, decisions: [] };
 
   // 1) Gates against the planned market (fair prices, seed sized for the called leg).
   const wanted: { desk: DeskId; outcome: number; seedRaw: number; planned: GateResult }[] = [];
