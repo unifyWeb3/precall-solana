@@ -9,6 +9,7 @@ import { PublicKey } from "@solana/web3.js";
 import { connection, getHeartbeat, listCalls } from "@/lib/server/chain";
 import { VAULT } from "@/lib/proof";
 import { WORKER_STALE_SECS } from "@/components/WorkerBanner";
+import { sellerPayTo, X402_AMOUNT, X402_ASSET, X402_NETWORK } from "@/app/api/v1/corpus/route";
 
 export const dynamic = "force-dynamic";
 let cached: { at: number; body: unknown } | null = null;
@@ -31,6 +32,7 @@ async function read() {
     worker: hb === undefined ? { error: "heartbeat read failed" } : { fresh, lastHeartbeatAgeSecs: ageSecs, staleAfterSecs: WORKER_STALE_SECS, tick: hb?.tick ?? null, signature: hb?.signature ?? null },
     calls: open === undefined ? { error: "call index read failed" } : { openReal: open.filter((c) => !practice(c)).length, openPractice: open.filter(practice).length },
     vault: vault === undefined ? { error: "vault read failed" } : { address: VAULT, testUsdc: vault },
+    x402: { configured: sellerPayTo() !== null, payTo: sellerPayTo(), facilitator: process.env.X402_FACILITATOR_URL ?? "https://x402.org/facilitator", network: X402_NETWORK, asset: X402_ASSET, amount: X402_AMOUNT },
     build: { commit: process.env.NEXT_PUBLIC_BUILD_COMMIT ?? null },
   };
 }

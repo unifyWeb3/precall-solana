@@ -15,6 +15,7 @@ import { CALL_NOTES, PRECALL_PROGRAM_ID, explorerAccount, explorerTx, OUTCOMES }
 import { analystName, payoutIfWrong, usd } from "@/lib/copy";
 import { GATE_NAMES, gatesPassed, statusText } from "@/lib/status";
 import { isPractice, teamsOf } from "@/lib/labels";
+import { suggestedSizeBps } from "@precall/sdk";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,8 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
   const board: BoardState = !m ? { kind: "unknown" } : m.resolved ? { kind: "final", winningLeg: m.winningLeg ?? 255 } : m.prices ? { kind: "live", prices: m.prices } : { kind: "closed", last: closing?.prices ?? null, lastAt: closing?.ts ?? null };
   const wrong = payoutIfWrong(c.bond, c.unlockPrice, Math.max(c.unlockCount, 1));
   const wrongNext = payoutIfWrong(c.bond, c.unlockPrice, c.unlockCount + 1);
+  // Size hint only once the pick is public: deriving it from the picked leg's price before reveal would leak the pick.
+  const sizeHintBps = !practice && c.line && c.revealedOutcome !== null ? suggestedSizeBps(c.confidenceBps - Math.round(c.line[c.revealedOutcome]! * 10_000), c.confidenceBps, Math.round(c.line[c.revealedOutcome]! * 10_000)) : 0;
   const settled = c.result !== "none";
 
   return (
@@ -150,6 +153,11 @@ export default async function CallPage({ params }: { params: Promise<{ id: strin
             <p className="mt-2 text-xs text-muted">
               {settled ? `With ${c.unlockCount} unlocker${c.unlockCount === 1 ? "" : "s"}.` : `If you unlock now (${c.unlockCount + 1} unlockers). The share shrinks only past 10 unlockers.`} Backing the pick is separate: market shares pay 1 USDC each only if that outcome happens.
             </p>
+            {sizeHintBps > 0 && (
+              <p className="mt-2 text-xs text-muted">
+                Model size hint: up to {(sizeHintBps / 100).toFixed(2).replace(/\.?0+$/, "")}% of bankroll for backing this pick (quarter-Kelly on the analyst&apos;s edge over the market price, capped at 5%). A sizing hint from the model&apos;s own numbers, not advice — your bankroll, your call.
+              </p>
+            )}
           </section>
 
           {result && (

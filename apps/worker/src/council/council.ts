@@ -1,6 +1,6 @@
 // Five-role council. Council rebuilt for Solana during Dec 1-8, 2026.
-// Four voting roles, then the skeptic (which sees their votes). One model for every role
-// (council.config.ts COUNCIL_MODEL); calls run one after another; outputs are Zod-validated and
+// Four voting roles run in parallel (they are independent), then the skeptic (which sees their
+// votes). One model for every role (council.config.ts COUNCIL_MODEL); outputs are Zod-validated and
 // cached by llm.ts. The model only votes: gates.ts decides publication, in code.
 import { z } from "zod";
 import type { EvidencePacket } from "./evidence.ts";
@@ -74,11 +74,16 @@ export async function runCouncil(packet: EvidencePacket, llm: LlmClient): Promis
   const user = packetText(packet);
   const calls: RoleCall[] = [];
   const votes = {} as Record<VotingRole, RoleVote | null>;
-  for (const role of VOTING_ROLES) {
-    const r = await llm.completeJson({ system: `${COMMON}\n\n${ROLE_FOCUS[role]}`, user, schema: Vote, schemaName: "vote", label: `${packet.eventId} ${role}` });
+  // Voting roles are independent (same packet, different focus), so they run concurrently.
+  // Promise.all preserves VOTING_ROLES order in the results, keeping `calls` deterministic.
+  const results = await Promise.all(
+    VOTING_ROLES.map((role) => llm.completeJson({ system: `${COMMON}\n\n${ROLE_FOCUS[role]}`, user, schema: Vote, schemaName: "vote", label: `${packet.eventId} ${role}` })),
+  );
+  VOTING_ROLES.forEach((role, i) => {
+    const r = results[i]!;
     votes[role] = r.value;
     calls.push({ role, ok: r.value !== null, attempts: r.attempts, cached: r.cached, usage: r.usage, firstTryValid: r.firstTryValid, ms: r.ms, retries: r.retries ?? [], ...(r.error ? { error: r.error } : {}) });
-  }
+  });
   const voteText = VOTING_ROLES.map((r) => `${r}: ${JSON.stringify(votes[r])}`).join("\n");
   const s = await llm.completeJson({ system: `${COMMON}\n\n${SKEPTIC}`, user: `${user}\n\nVotes:\n${voteText}`, schema: Skeptic, schemaName: "skeptic_review", label: `${packet.eventId} skeptic` });
   calls.push({ role: "skeptic", ok: s.value !== null, attempts: s.attempts, cached: s.cached, usage: s.usage, firstTryValid: s.firstTryValid, ms: s.ms, retries: s.retries ?? [], ...(s.error ? { error: s.error } : {}) });

@@ -34,5 +34,43 @@ export function versusLine(calls: ScoredCall[]) {
   return { n: scored.length, deskBrier: d / scored.length, marketBrier: m / scored.length, avgEdge: e / scored.length, hits };
 }
 
+export interface SettledEconomics {
+  result: "win" | "loss" | "noReveal" | "void";
+  bondRaw: number;
+  unlockRaw: number;
+  unlockCount: number;
+}
+
+/**
+ * Desk net per settled pick, in raw units, mirroring claim.rs `claim_desk`:
+ * Win returns bond + unlock revenue (net +unlock revenue vs the stake locked);
+ * Loss/NoReveal pays the desk nothing (net -bond); Void returns the bond (net 0,
+ * unlock payments are refunded to unlockers instead).
+ */
+export function deskNetRaw(c: SettledEconomics): number {
+  if (c.result === "win") return c.unlockRaw * c.unlockCount;
+  if (c.result === "loss" || c.result === "noReveal") return -c.bondRaw;
+  return 0;
+}
+
+/** ROI on settled stakes: total desk net / total bond on settled picks. Null with no settled picks. */
+export function deskRoi(calls: SettledEconomics[]): number | null {
+  const settled = calls.filter((c) => c.bondRaw > 0);
+  const bonded = settled.reduce((a, c) => a + c.bondRaw, 0);
+  if (bonded <= 0) return null;
+  return settled.reduce((a, c) => a + deskNetRaw(c), 0) / bonded;
+}
+
+/**
+ * Small-sample shrunk win rate: raw win rate scaled by n/(n+4).
+ * With one pick a 100% record shows as 20% — the shrinkage is the point:
+ * early records say very little, and the display should not pretend otherwise.
+ */
+export function shrunkWinRate(wins: number, losses: number): number | null {
+  const n = wins + losses;
+  if (n <= 0) return null;
+  return (wins / n) * (n / (n + 4));
+}
+
 export const fmtUsdc = (raw: number) => `${(raw / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC`;
 export const fmtPct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;

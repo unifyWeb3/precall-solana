@@ -2,8 +2,9 @@
 // Provider today: NVIDIA's hosted API, OpenAI-compatible (docs.api.nvidia.com/nim/reference/llm-apis:
 // POST https://integrate.api.nvidia.com/v1/chat/completions, Authorization: Bearer <key>).
 // Rules (user, 2026-12-03): one model for all roles, no fallback model; every response validated
-// with Zod; one retry on malformed output, a second failure counts as no vote; sequential calls
-// with backoff on 429; each role's output cached on disk so a rerun never pays twice.
+// with Zod; one retry on malformed output, a second failure counts as no vote; backoff on 429;
+// each role's output cached on disk so a rerun never pays twice. (Voting roles run in parallel since
+// 2026-12-12; the 429/transient backoff below is per-call, so concurrent roles retry independently.)
 // Transient failures (user, 2026-12-05): a 503 (any 5xx), 429, timeout or dropped connection is
 // not a vote. It is retried up to 3 times, after 5 s, 20 s and 60 s, and never past the run's
 // deadline (the publish window end). Every retry is logged with the role and kept in the result.

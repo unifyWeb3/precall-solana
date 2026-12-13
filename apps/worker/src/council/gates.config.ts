@@ -38,6 +38,19 @@ export const GATES = {
     minAgreeingRoles: 3,
     /** The skeptic can veto: any counterpoint it rates "high" that no other role rebuts blocks the call. */
     skepticVeto: true,
+    /** Tags a packet must contain at least one source-backed item of (mirrors requiredFields, by topic). */
+    requiredTags: ["market_odds", "form_stats", "standings"] as const,
+    /**
+     * Per-role citation routing: a vote counts only if its citations include at least one item with
+     * one of these tags. Tactical judges form, stats anchors on the bookmaker price, squad judges
+     * availability (lineups when present, otherwise form/fixture dates), context judges table/H2H/news.
+     */
+    roleRequiredTags: {
+      tactical: ["form_stats"],
+      stats: ["market_odds"],
+      squad: ["injury_lineup", "form_stats"],
+      context: ["standings", "head_to_head", "tactical_news", "fixture_context"],
+    } as const,
   },
   confidence: {
     /** Council probability must beat the de-vigged market price by at least 6 points: more than the median bookmaker margin (5.6%), so the edge is bigger than what a bookmaker charges. */

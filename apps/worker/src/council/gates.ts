@@ -50,6 +50,8 @@ export function evaluateGates(p: {
   const reasons: string[] = [];
   const { packet, market, now } = p;
   const ids = new Set(packet.items.map((i) => i.id));
+  const byId = new Map(packet.items.map((i) => [i.id, i]));
+  const tagsOf = (cites: string[]) => new Set(cites.flatMap((id) => byId.get(id)?.tags ?? []));
   let bitmap = 0;
 
   // Timing
@@ -77,6 +79,11 @@ export function evaluateGates(p: {
     const cites = [...new Set(v.citations.filter((c) => ids.has(c)))];
     if (cites.length < e.minCitationsPerVote) return null; // uncited vote is discarded
     if (!(v.probability > 0 && v.probability < 1)) return null;
+    // Role routing: the vote must actually cite evidence of the kind its role judges.
+    const need: readonly string[] = e.roleRequiredTags[role] ?? [];
+    if (need.length && !need.some((t) => tagsOf(cites).has(t as never))) return null;
+    // Source-backed rule: a social post can never back an injury/lineup claim.
+    if (cites.some((id) => { const it = byId.get(id); return it?.provider === "social" && it.tags.includes("injury_lineup"); })) return null;
     return { role, outcome: v.outcome, probability: v.probability, cites };
   }).filter((x): x is NonNullable<typeof x> => x !== null);
   const tally = OUTCOMES.map((o) => valid.filter((v) => v.outcome === o));
@@ -88,7 +95,10 @@ export function evaluateGates(p: {
   const unaddressedHigh = (p.skeptic?.counterpoints ?? []).filter(
     (c) => c.severity === "high" && !c.addressedBy.some((r) => best.some((v) => v.role === r)),
   );
-  if (missing.length) reasons.push(`evidence: missing ${missing.join(", ")}`);
+  const packetTags = new Set(packet.items.flatMap((i) => i.tags ?? []));
+  const missingTags = e.requiredTags.filter((t) => !packetTags.has(t));
+  if (missingTags.length) reasons.push(`evidence: missing tags ${missingTags.join(", ")}`);
+  else if (missing.length) reasons.push(`evidence: missing ${missing.join(", ")}`);
   else if (packet.providers.size < e.minProviders) reasons.push(`evidence: ${packet.providers.size} provider(s) < ${e.minProviders}`);
   else if (best.length < e.minAgreeingRoles) reasons.push(`evidence: ${best.length} of 4 roles agree < ${e.minAgreeingRoles}`);
   else if (distinct.size < e.minDistinctCitations) reasons.push(`evidence: ${distinct.size} distinct citations < ${e.minDistinctCitations}`);

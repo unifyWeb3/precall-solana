@@ -2,12 +2,27 @@
 // Every council vote must cite item ids from this packet (gates.config.ts evidence.*).
 import { fairPriceFromEspnSummary, type FairPrice } from "../sources/fairPrice.ts";
 
+/** What an evidence item is about, for role routing in gates.ts. Derived from `kind` at build time. */
+export type EvidenceTag = "form_stats" | "injury_lineup" | "fixture_context" | "head_to_head" | "standings" | "tactical_news" | "market_odds";
+
 export interface EvidenceItem {
   id: string;
-  provider: "ESPN" | "DraftKings";
+  /** "social" is reserved for future social feeds: gates never let it back an injury/lineup claim. */
+  provider: "ESPN" | "DraftKings" | "social";
   kind: "bookmakerOdds" | "lastFiveBothTeams" | "standings" | "headToHead" | "leagueNews" | "lineups" | "venue";
+  tags: EvidenceTag[];
   text: string;
 }
+
+const TAGS_BY_KIND: Record<EvidenceItem["kind"], EvidenceTag[]> = {
+  bookmakerOdds: ["market_odds"],
+  lastFiveBothTeams: ["form_stats"],
+  standings: ["standings"],
+  headToHead: ["head_to_head"],
+  leagueNews: ["tactical_news"],
+  lineups: ["injury_lineup"],
+  venue: ["fixture_context"],
+};
 
 export interface EvidencePacket {
   eventId: string;
@@ -30,7 +45,7 @@ export function buildPacket(eventId: string, summary: any, fetchedAt = new Date(
   const awayT = side("away");
   if (!comp?.date || !homeT || !awayT) throw new Error(`summary ${eventId}: no fixture header`);
   const items: EvidenceItem[] = [];
-  const push = (it: EvidenceItem) => items.push({ ...it, text: it.text.slice(0, 400) });
+  const push = (it: Omit<EvidenceItem, "tags">) => items.push({ ...it, tags: TAGS_BY_KIND[it.kind], text: it.text.slice(0, 400) });
 
   const fair = fairPriceFromEspnSummary(summary);
   if (fair) {

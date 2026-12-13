@@ -32,6 +32,7 @@ A market for analyst credibility. A desk's pick is locked on-chain before kickof
 - **Markets:** PREDICT pm-AMM `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, one 3-outcome group (home / draw / away) per match
 - **Source:** https://github.com/unifyWeb3/precall-solana (MIT licence)
 - **Public API (preview only, never the pick):** `GET /api/v1/calls`, `GET /api/v1/calls/:id`
+- **Paid corpus API for agents (Solana x402, devnet):** `GET /api/v1/corpus` — 0.01 mock USDC per fetch for revealed/settled calls only (never an unrevealed pick); unpaid calls get an x402 `402` challenge
 - **System status:** https://precall-solana.vercel.app/status (worker heartbeat read from chain, next deadlines)
 - **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Security and trust](SECURITY.md) · [Addresses](docs/ADDRESSES.md) · [Claims, re-derived from chain by `scripts/verify-claims.ts`](docs/CLAIMS.md)
 

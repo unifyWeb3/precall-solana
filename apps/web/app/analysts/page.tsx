@@ -1,7 +1,7 @@
 import { ReadAt } from "@/components/ReadAt";
 import Link from "next/link";
 import { listCalls, listDesks } from "@/lib/server/chain";
-import { brier, versusLine } from "@/lib/score";
+import { brier, deskRoi, shrunkWinRate, versusLine } from "@/lib/score";
 import { OUTCOMES } from "@/lib/config";
 import { analystName, cents, payoutIfWrong, usd } from "@/lib/copy";
 import { Chip } from "@/components/Chip";
@@ -39,6 +39,8 @@ export default async function Analysts() {
           const paidBack = settled.reduce((a, c) => a + (c.result === "loss" || c.result === "noReveal" ? payoutIfWrong(c.bond, c.unlockPrice, c.unlockCount).total * c.unlockCount : c.result === "void" ? c.unlockPrice * c.unlockCount : 0), 0);
           const right = d.wins;
           const wrong = d.losses;
+          const roi = deskRoi(settled.map((c) => ({ result: c.result as "win" | "loss" | "noReveal" | "void", bondRaw: c.bond, unlockRaw: c.unlockPrice, unlockCount: c.unlockCount })));
+          const shrunk = shrunkWinRate(right, wrong);
           return (
             <section key={d.id} aria-labelledby={`d-${d.id}`} className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
               <h2 id={`d-${d.id}`} className="text-xl font-semibold">
@@ -76,6 +78,18 @@ export default async function Analysts() {
                 </div>
               </dl>
               <p className="mt-1 text-xs text-muted">USDC. Paid back = what unlockers were owed from the stake after wrong picks (and refunds when a match wasn&apos;t played).</p>
+
+              <dl className="mt-3 grid grid-cols-2 gap-3">
+                <div>
+                  <dt className="text-xs text-muted">Return on settled stakes</dt>
+                  <dd className="figure text-2xl font-semibold">{roi === null ? "–" : `${roi >= 0 ? "+" : ""}${(roi * 100).toFixed(1)}%`}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Win rate, small-sample shrunk</dt>
+                  <dd className="figure text-2xl font-semibold">{shrunk === null ? "–" : `${(shrunk * 100).toFixed(0)}%`}</dd>
+                </div>
+              </dl>
+              <p className="mt-1 text-xs text-muted">Return = what the desk kept (unlock revenue on wins) minus stakes lost on wrong picks, over total settled stakes. Shrunk win rate multiplies the raw rate by n/(n+4): with a handful of picks it shows how little the record yet proves.</p>
 
               <div className="mt-4 rounded-[var(--radius-control)] bg-paper p-3 text-sm">
                 <p className="font-medium">

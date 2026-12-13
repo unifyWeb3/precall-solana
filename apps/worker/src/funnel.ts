@@ -16,6 +16,9 @@ export interface FunnelRow {
   fair?: [number, number, number];
   /** Per-leg seed (mUSDC) the cheapest callable leg needs for the liquidity gate. */
   seedUsdc?: number;
+  /** Evidence audit detail for this candidate: packet providers and topic tags present. */
+  providers?: string[];
+  tags?: string[];
 }
 
 const U = 1_000_000;
@@ -40,6 +43,8 @@ export function funnelFixture(f: Fixture, summary: unknown | null, now: Date, fi
     }
     if (!packet?.fair) { fail("odds", "no bookmaker 1X2 odds"); continue; }
     row.fair = packet.fair.probs;
+    row.providers = [...packet.providers];
+    row.tags = [...new Set(packet.items.flatMap((i) => i.tags))];
     const formBoth = packet.items.some((i) => i.id.startsWith("form.home.")) && packet.items.some((i) => i.id.startsWith("form.away."));
     const missing = g.evidence.requiredFields.filter((k) => (k === "lastFiveBothTeams" ? !formBoth : !packet.present.has(k as never)));
     if (missing.length || packet.providers.size < g.evidence.minProviders) { fail("evidence", `missing ${missing.join(", ") || "providers"}`); continue; }
